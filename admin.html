@@ -85,6 +85,15 @@
       </form>
       <div class="hint">Each client gets their own code. Send them the link — the code is already filled in.</div>
     </div>
+    <details class="card" id="phoneCard">
+      <summary style="cursor:pointer;font-weight:600">Phone clients (Google Meet / WhatsApp)</summary>
+      <div class="hint" style="margin:8px 0 10px">Phones cannot share the screen from a browser. A client on a phone will get buttons to share through these apps instead.</div>
+      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Your Google Meet link</label>
+      <input id="meetLink" placeholder="https://meet.google.com/abc-defg-hij" style="margin-bottom:10px">
+      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Your WhatsApp number (with country code)</label>
+      <input id="waNumber" placeholder="+48 123 456 789">
+      <div class="hint">Saved in this browser. New connections get them automatically.</div>
+    </details>
     <h3 style="margin:8px 0 0">Sessions</h3>
     <div id="list"></div>
   </aside>
@@ -162,6 +171,21 @@
     } catch {}
   }
   const agentName = () => $('agentName').value.trim() || 'Support';
+  // Phone fallback settings
+  ['meetLink', 'waNumber'].forEach((id) => {
+    try { $(id).value = localStorage.getItem('sl-' + id) || ''; } catch {}
+    $(id).addEventListener('change', () => {
+      try { localStorage.setItem('sl-' + id, $(id).value.trim()); } catch {}
+      sessions.forEach((s) => { if (s.conn && s.conn.open) s.conn.send(welcomeMsg()); });
+    });
+  });
+  if (!$('meetLink').value && !$('waNumber').value) $('phoneCard').open = true;
+  const welcomeMsg = () => ({
+    t: 'welcome',
+    agent: agentName(),
+    meet: $('meetLink').value.trim(),
+    wa: $('waNumber').value.replace(/[^0-9]/g, '')
+  });
   try { $('agentName').value = localStorage.getItem('sl-agent-name') || ''; } catch {}
   $('agentName').addEventListener('change', () => {
     try { localStorage.setItem('sl-agent-name', $('agentName').value.trim()); } catch {}
@@ -224,15 +248,21 @@
       s.clientName = (conn.metadata && conn.metadata.name) || '';
       conn.on('open', () => {
         s.state = 'connected';
-        conn.send({ t: 'welcome', agent: agentName() });
+        conn.send(welcomeMsg());
         render();
         beep(660);
         toast((s.clientName || s.label || 'A client') + ' connected (code ' + s.code + ')');
       });
       conn.on('data', (d) => {
         if (!d || typeof d !== 'object') return;
-        if (d.t === 'hello') { s.clientName = d.name || s.clientName; render(); }
+        if (d.t === 'hello') {
+          s.clientName = d.name || s.clientName;
+          s.mobile = !!d.mobile;
+          render();
+          if (s.mobile) toast((s.clientName || 'The client') + ' is on a phone — they cannot share the screen');
+        }
         if (d.t === 'stopped') { clearCall(s); s.state = 'connected'; render(); }
+        if (d.t === 'surface') { s.surface = d.v; render(); }
       });
       conn.on('close', () => {
         if (s.conn !== conn) return;
@@ -279,7 +309,8 @@
     });
   }
 
-  function clearCall(s) { s.call = null; s.stream = null; s.ice = ''; }
+  function clearCall(s) { s.call = null; s.stream = null; s.ice = ''; s.surface = ''; }
+  const SURFACE = { monitor: 'entire screen', window: 'one window only', browser: 'one browser tab only' };
 
   // Follow the real video connection, not just the signalling
   function watchIce(s, call) {
@@ -331,6 +362,8 @@
         let status = s.state === 'connected' || s.state === 'sharing'
           ? (s.state === 'sharing' ? 'Sharing: ' : 'Connected: ') + esc(who)
           : STATUS[s.state];
+        if (s.state === 'connected' && s.mobile) status = esc(who) + ' is on a phone — cannot share';
+        if (s.state === 'sharing' && (s.surface === 'window' || s.surface === 'browser')) status = esc(who) + ' shares ' + SURFACE[s.surface];
         if (s.state === 'sharing' && s.ice === 'failed') status = 'Video blocked by network';
         else if (s.state === 'sharing' && !iceOk(s)) status = 'Connecting video: ' + esc(who);
         return '<div class="card session' + (selected === s.code ? ' selected' : '') + '">' +
@@ -370,7 +403,8 @@
       } else {
         $('overlay').hidden = true;
       }
-      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + ' · code ' + s.code;
+      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + ' · code ' + s.code +
+        (SURFACE[s.surface] ? ' · ' + SURFACE[s.surface] : '');
       $('soundBtn').hidden = !s.stream.getAudioTracks().length;
     } else {
       video.srcObject = null;
