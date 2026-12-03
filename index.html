@@ -48,6 +48,12 @@
   .pulse-btn { animation: glow 1.2s infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
   .stack { display: flex; flex-direction: column; gap: 10px; }
+  a.btn { display: block; text-align: center; text-decoration: none; border-radius: 10px; padding: 13px 20px; font-weight: 600; }
+  a.btn.primary { color: #fff; }
+  a.btn.wa { background: #25d366; color: #fff; }
+  .steps { margin: 6px 0 10px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  details { margin-bottom: 8px; font-size: 14px; }
+  summary { cursor: pointer; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -78,9 +84,24 @@
   <section id="connected" class="card center" hidden>
     <div class="badge"><span class="dot"></span><span id="agentLine">Connected to Support</span></div>
     <h2>You are connected</h2>
-    <p>When the support agent asks, press the button below and choose what to share. They will only see your screen — they cannot click or type on your computer.</p>
+    <p>When the support agent asks, press the button below and choose <b>Entire screen</b>. They will only see your screen — they cannot click or type on your computer.</p>
     <div id="requestBox" class="request" hidden>The support agent is asking you to share your screen.</div>
-    <div id="noshare" class="warn" hidden>This browser cannot share the screen. Please open the link on a computer in Chrome, Edge or Firefox.</div>
+    <div id="noshare" class="warn" hidden>Phones and tablets cannot share the screen from a browser. Please open this link on a computer in Chrome, Edge or Firefox — the code stays the same.</div>
+    <div id="phoneBox" hidden style="text-align:left">
+      <div class="request" style="font-weight:400">
+        <b>On a phone?</b> Share your screen through an app instead:
+      </div>
+      <div class="stack" style="margin-bottom:12px">
+        <a id="meetBtn" class="btn primary full" target="_blank" rel="noopener" hidden>Share screen via Google Meet</a>
+        <a id="waBtn" class="btn wa full" target="_blank" rel="noopener" hidden>Share screen via WhatsApp</a>
+      </div>
+      <details id="meetHelp" hidden><summary><b>How to share in Google Meet</b></summary>
+        <ol class="steps"><li>Tap the button above — the Meet app opens (install it if asked).</li><li>Tap <b>Join</b>.</li><li>Tap <b>⋯ More</b> → <b>Share screen</b> → <b>Start broadcast / Start now</b>.</li></ol>
+      </details>
+      <details id="waHelp" hidden><summary><b>How to share in WhatsApp</b></summary>
+        <ol class="steps"><li>Tap the button above — a chat with the support agent opens.</li><li>Start a <b>video call</b> (camera icon).</li><li>During the call tap the <b>share screen</b> icon (phone with arrow) → <b>Start now</b>.</li></ol>
+      </details>
+    </div>
     <div class="stack">
       <button id="shareBtn" class="primary full">Share my screen</button>
       <button id="leaveBtn" class="secondary full">Disconnect</button>
@@ -92,6 +113,14 @@
   <section id="sharing" class="card center" hidden>
     <h2><span class="live-dot"></span>You are sharing your screen</h2>
     <p><span id="agentName2">The support agent</span> can see your screen. They cannot control your computer.</p>
+    <div id="partialBox" class="warn" hidden>
+      <div id="partialText" style="margin-bottom:10px"></div>
+      <button id="switchBtn" class="primary full">Share my entire screen instead</button>
+    </div>
+    <div class="request" style="font-weight:400;text-align:left">
+      You can now <b>minimize this window</b> and open any app, folder or browser — the agent will see it.<br>
+      <b>Do not close this tab</b>, or sharing will stop.
+    </div>
     <button id="stopBtn" class="danger full">Stop sharing</button>
     <div id="shareNote" class="msg"></div>
   </section>
@@ -127,9 +156,28 @@
   const $ = (id) => document.getElementById(id);
   const screens = ['enter', 'connected', 'sharing', 'ended'];
   const show = (id) => screens.forEach((s) => ($(s).hidden = s !== id));
-  const canShare = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  // Phones and tablets expose the API but always refuse, so detect them separately
+  const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
+  const canShare = !isMobile && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
 
   let peer = null, conn = null, call = null, stream = null;
+
+  // Ask the browser to open the picker on "Entire screen" (Chrome / Edge),
+  // so the agent sees every app, not only this tab.
+  const PICKER = {
+    video: { frameRate: 30, displaySurface: 'monitor' },
+    audio: true,
+    monitorTypeSurfaces: 'include',
+    selfBrowserSurface: 'exclude',
+    surfaceSwitching: 'include',
+    systemAudio: 'include'
+  };
+  const surfaceOf = (s) => {
+    const t = s && s.getVideoTracks()[0];
+    return (t && t.getSettings && t.getSettings().displaySurface) || 'unknown';
+  };
   let agent = 'Support', closing = false, adminId = '', opened = false;
 
   const params = new URLSearchParams(location.hash.slice(1));
@@ -192,7 +240,7 @@
       conn = peer.connect(adminId, { reliable: true, metadata: { name } });
       conn.on('open', () => {
         opened = true;
-        conn.send({ t: 'hello', name });
+        conn.send({ t: 'hello', name, mobile: !canShare });
         $('shareBtn').disabled = !canShare;
         $('noshare').hidden = canShare;
         show('connected');
@@ -214,12 +262,27 @@
     }, 15000);
   };
 
+  // On phones: offer Google Meet / WhatsApp, which can share the screen as apps
+  function setupPhoneOptions(meet, wa) {
+    if (canShare) return;
+    const okMeet = /^https:\/\/meet\.google\.com\//.test(meet || '');
+    const okWa = /^[0-9]{6,15}$/.test(wa || '');
+    $('meetBtn').hidden = $('meetHelp').hidden = !okMeet;
+    $('waBtn').hidden = $('waHelp').hidden = !okWa;
+    if (okMeet) $('meetBtn').href = meet;
+    if (okWa) $('waBtn').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hi! I am ready to share my screen (code ' + $('codeInput').value + ').');
+    $('phoneBox').hidden = !(okMeet || okWa);
+    $('noshare').hidden = okMeet || okWa;
+    $('shareBtn').hidden = true;
+  }
+
   function onData(d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'welcome') {
       agent = d.agent || 'Support';
       $('agentLine').textContent = 'Connected to ' + agent;
       $('agentName2').textContent = agent;
+      setupPhoneOptions(d.meet, d.wa);
     }
     if (d.t === 'request' && !stream) {
       $('requestBox').hidden = false;
@@ -237,7 +300,7 @@
   $('shareBtn').onclick = async () => {
     $('connMsg').textContent = '';
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
+      stream = await navigator.mediaDevices.getDisplayMedia(PICKER);
     } catch {
       $('connMsg').textContent = 'Nothing was selected to share. Press the button again when you are ready.';
       return;
@@ -248,6 +311,7 @@
     $('shareBtn').classList.remove('pulse-btn');
     show('sharing');
     stream.getVideoTracks()[0].addEventListener('ended', stopSharing); // "Stop sharing" in the browser bar
+    reportSurface();
   };
 
   function watchClientIce(thisCall) {
@@ -263,6 +327,31 @@
     pc.addEventListener('iceconnectionstatechange', update);
   }
 
+  function reportSurface() {
+    const surface = surfaceOf(stream);
+    try { conn && conn.send({ t: 'surface', v: surface }); } catch {}
+    const partial = surface === 'browser' || surface === 'window';
+    $('partialBox').hidden = !partial;
+    $('partialText').textContent = surface === 'browser'
+      ? 'You are sharing only one browser tab. If you switch to another app or tab, the support agent will not see it.'
+      : 'You are sharing only one window. If you switch to another app, the support agent will not see it.';
+  }
+
+  // Replace a tab/window share with the entire screen without reconnecting
+  $('switchBtn').onclick = async () => {
+    let next;
+    try { next = await navigator.mediaDevices.getDisplayMedia(PICKER); } catch { return; }
+    const track = next.getVideoTracks()[0];
+    const sender = call && call.peerConnection && call.peerConnection.getSenders().find((x) => x.track && x.track.kind === 'video');
+    if (!sender) { next.getTracks().forEach((t) => t.stop()); return; }
+    await sender.replaceTrack(track);
+    const old = stream;
+    stream = next;
+    old.getTracks().forEach((t) => t.stop());
+    track.addEventListener('ended', stopSharing);
+    reportSurface();
+  };
+
   function stopSharing() {
     if (!stream) return;
     stopStream();
@@ -276,7 +365,11 @@
     finish('Disconnected', 'You left the session. You can close this tab.');
   };
 
-  window.addEventListener('beforeunload', () => { try { conn && conn.send({ t: 'stopped' }); } catch {} });
+  window.addEventListener('beforeunload', (e) => {
+    if (stream) { e.preventDefault(); e.returnValue = ''; return; } // "Leave site?" while sharing
+    try { conn && conn.send({ t: 'stopped' }); } catch {}
+  });
+  window.addEventListener('pagehide', () => { try { conn && conn.send({ t: 'stopped' }); } catch {} });
 
   if (typeof Peer === 'undefined') {
     document.querySelector('main').innerHTML = '<div class="card"><h2>Could not load the page</h2><p>Check your internet connection and reload.</p></div>';
