@@ -59,6 +59,8 @@
   .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .overlay { position: absolute; inset: 0; display: grid; place-items: center; color: #cfd5df; text-align: center; padding: 24px; }
   .overlay ol { text-align: left; margin: 12px auto 0; max-width: 420px; color: #aab2c0; }
+  .spin { width: 28px; height: 28px; border: 3px solid #ffffff33; border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
   .toast.show { opacity: 1; }
@@ -117,16 +119,26 @@
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-  // ===== Settings (must match index.html) =====
+  // ===== Settings (must be the same in admin.html and index.html) =====
   const PREFIX = 'screenlink-demo-7k2';
-  // Add a TURN server here later if some clients cannot connect:
-  // { urls: 'turn:turn.example.com:3478', username: '...', credential: '...' }
+
+  // TURN servers relay the video when a network blocks direct connections
+  // (black screen while the status says "Sharing"). Paste the "iceServers" list
+  // from your free Metered / Open Relay dashboard between the brackets, e.g.:
+  //   { urls: 'turn:standard.relay.metered.ca:80', username: 'XXXX', credential: 'YYYY' },
+  //   { urls: 'turn:standard.relay.metered.ca:443?transport=tcp', username: 'XXXX', credential: 'YYYY' },
+  const TURN_SERVERS = [
+
+  ];
+
   const ICE = { iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    ...TURN_SERVERS
   ] };
 
   const $ = (id) => document.getElementById(id);
+  const HOWTO = $('overlay').innerHTML;
   const sessions = new Map(); // code -> session
   let selected = null;
 
@@ -233,7 +245,9 @@
     peer.on('call', (call) => {
       if (s.call) { try { s.call.close(); } catch {} }
       s.call = call;
+      s.ice = 'new';
       call.answer(); // view only — the admin sends nothing back
+      watchIce(s, call);
       call.on('stream', (stream) => {
         if (s.call !== call) return;
         s.stream = stream;
@@ -265,7 +279,27 @@
     });
   }
 
-  function clearCall(s) { s.call = null; s.stream = null; }
+  function clearCall(s) { s.call = null; s.stream = null; s.ice = ''; }
+
+  // Follow the real video connection, not just the signalling
+  function watchIce(s, call) {
+    const attach = (tries) => {
+      const pc = call.peerConnection;
+      if (!pc) { if (tries < 20) setTimeout(() => attach(tries + 1), 150); return; }
+      const update = () => {
+        if (s.call !== call) return;
+        s.ice = pc.iceConnectionState;
+        render();
+      };
+      pc.addEventListener('iceconnectionstatechange', update);
+      update();
+      setTimeout(() => {
+        if (s.call === call && !['connected', 'completed'].includes(pc.iceConnectionState)) { s.ice = 'failed'; render(); }
+      }, 15000);
+    };
+    attach(0);
+  }
+  const iceOk = (s) => ['connected', 'completed'].includes(s.ice);
 
   function endSession(s) {
     if (s.conn) { try { s.conn.send({ t: 'end' }); } catch {} }
@@ -294,9 +328,11 @@
     } else {
       list.innerHTML = items.map((s) => {
         const who = s.clientName || s.label || 'Client';
-        const status = s.state === 'connected' || s.state === 'sharing'
+        let status = s.state === 'connected' || s.state === 'sharing'
           ? (s.state === 'sharing' ? 'Sharing: ' : 'Connected: ') + esc(who)
           : STATUS[s.state];
+        if (s.state === 'sharing' && s.ice === 'failed') status = 'Video blocked by network';
+        else if (s.state === 'sharing' && !iceOk(s)) status = 'Connecting video: ' + esc(who);
         return '<div class="card session' + (selected === s.code ? ' selected' : '') + '">' +
           '<div class="top"><div><div class="label">' + esc(s.label || 'Client session') + '</div>' +
           '<div class="code">' + s.code + '</div></div>' +
@@ -323,11 +359,22 @@
     const video = $('remote');
     if (s && s.stream) {
       if (video.srcObject !== s.stream) { video.srcObject = s.stream; video.play().catch(() => {}); }
-      $('overlay').hidden = true;
+      if (s.ice === 'failed' || s.ice === 'disconnected') {
+        $('overlay').hidden = false;
+        $('overlay').innerHTML = '<div><div style="font-size:16px;color:#fff;font-weight:600">The video cannot get through</div>' +
+          '<p style="color:#aab2c0;max-width:460px;margin:10px auto 0">The client is sharing, but your network or theirs blocks direct connections. ' +
+          'Add a TURN server in the settings at the top of admin.html and index.html, or ask the client to try another network (for example, a phone hotspot).</p></div>';
+      } else if (!iceOk(s)) {
+        $('overlay').hidden = false;
+        $('overlay').innerHTML = '<div><div class="spin"></div>Connecting video…</div>';
+      } else {
+        $('overlay').hidden = true;
+      }
       $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + ' · code ' + s.code;
       $('soundBtn').hidden = !s.stream.getAudioTracks().length;
     } else {
       video.srcObject = null;
+      $('overlay').innerHTML = HOWTO;
       $('overlay').hidden = false;
       $('viewTitle').textContent = s ? 'Session ' + s.code + ' — not sharing yet' : 'No screen selected';
       $('soundBtn').hidden = true;
