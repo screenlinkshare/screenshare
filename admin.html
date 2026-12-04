@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ScreenLink — Admin panel</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <style>
   :root {
     --bg: #f6f7f9; --card: #ffffff; --ink: #14171c; --muted: #5d6573; --line: #e2e5ea;
@@ -42,12 +44,16 @@
   .session.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .session .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .session .label { font-weight: 600; font-size: 15px; word-break: break-word; }
-  .session .code { font-size: 24px; font-weight: 700; letter-spacing: .12em; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
+  .session .code { font-size: 22px; font-weight: 700; letter-spacing: .08em; font-family: ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
   .session .actions { margin-top: 10px; }
   .session video { width: 100%; border-radius: 8px; background: #000; margin-top: 10px; aspect-ratio: 16/9; object-fit: contain; cursor: pointer; }
   .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .s-waiting .dot { background: var(--warn); }
+  .s-pending .dot { background: var(--warn); animation: pulse 1s infinite; }
+  .sec { margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--line); }
+  .sec b { font-size: 16px; letter-spacing: .08em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .sec span { color: var(--muted); font-size: 12px; }
   .s-connected .dot { background: var(--accent); }
   .s-sharing .dot { background: var(--ok); animation: pulse 1.6s infinite; }
   .s-taken .dot, .s-offline .dot { background: var(--danger); }
@@ -94,7 +100,8 @@
       <input id="waNumber" placeholder="+48 123 456 789">
       <div class="hint">Saved in this browser. New connections get them automatically.</div>
     </details>
-    <h3 style="margin:8px 0 0">Sessions</h3>
+    <div class="row" style="justify-content:space-between;margin-top:8px"><h3 style="margin:0">Sessions</h3>
+      <button class="ghost sm" id="wipeBtn" title="Close all codes and remove all data saved in this browser">Close all &amp; wipe data</button></div>
     <div id="list"></div>
   </aside>
 
@@ -126,7 +133,9 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<!-- PeerJS: uses peerjs.min.js from this site if you uploaded it, otherwise the CDN -->
+<script src="peerjs.min.js"></script>
+<script>if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
 <script>
   // ===== Settings (must be the same in admin.html and index.html) =====
   const PREFIX = 'screenlink-demo-7k2';
@@ -140,11 +149,32 @@
 
   ];
 
-  const ICE = { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    ...TURN_SERVERS
-  ] };
+  // Privacy: hide your and the client's real IP addresses from each other by sending
+  // all video through the TURN relay. Works only when TURN_SERVERS is filled in.
+  const RELAY_ONLY = false;
+
+  const ICE = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      ...TURN_SERVERS
+    ],
+    iceTransportPolicy: RELAY_ONLY && TURN_SERVERS.length ? 'relay' : 'all'
+  };
+
+  // Security code: both sides compute it from the encryption keys of THIS connection.
+  // If someone sits in the middle, the codes on the two screens will NOT match.
+  async function securityCode(pc) {
+    const fp = (sdp) => ((sdp || '').match(/a=fingerprint:\S+ ([0-9A-F:]+)/i) || [])[1] || '';
+    for (let i = 0; i < 40 && !(pc && pc.localDescription && pc.remoteDescription); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!pc || !pc.localDescription || !pc.remoteDescription) return '';
+    const parts = [fp(pc.localDescription.sdp), fp(pc.remoteDescription.sdp)].map((x) => x.toUpperCase()).sort();
+    if (!parts[0] || !parts[1]) return '';
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('|'))));
+    const n = ((hash[0] << 24) >>> 0) + (hash[1] << 16) + (hash[2] << 8) + hash[3];
+    const s = String(n % 100000000).padStart(8, '0');
+    return s.slice(0, 4) + ' ' + s.slice(4);
+  }
 
   const $ = (id) => document.getElementById(id);
   const HOWTO = $('overlay').innerHTML;
@@ -154,6 +184,7 @@
   const STATUS = {
     offline:   'Offline — reconnecting',
     waiting:   'Waiting for client',
+    pending:   'Wants to connect — check and allow',
     connected: 'Client connected',
     sharing:   'Sharing screen',
     taken:     'Code open in another tab'
@@ -176,7 +207,7 @@
     try { $(id).value = localStorage.getItem('sl-' + id) || ''; } catch {}
     $(id).addEventListener('change', () => {
       try { localStorage.setItem('sl-' + id, $(id).value.trim()); } catch {}
-      sessions.forEach((s) => { if (s.conn && s.conn.open) s.conn.send(welcomeMsg()); });
+      sessions.forEach((s) => { if (s.conn && s.conn.open && s.approved) s.conn.send(welcomeMsg()); });
     });
   });
   if (!$('meetLink').value && !$('waNumber').value) $('phoneCard').open = true;
@@ -192,12 +223,30 @@
   });
 
   // ---------- helpers ----------
+  // 10 random characters (no look-alikes 0/O, 1/I/L) from the browser's secure RNG:
+  // ~10^15 combinations — impossible to guess or to squat.
+  const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function newCode() {
     let c;
-    do { c = String(Math.floor(100000 + Math.random() * 900000)); } while (sessions.has(c));
+    do {
+      const bytes = crypto.getRandomValues(new Uint8Array(10));
+      c = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
+    } while (sessions.has(c));
     return c;
   }
-  const clientLink = (code) => new URL('index.html', location.href).href + '#c=' + code;
+  const pretty = (code) => code.slice(0, 5) + '-' + code.slice(5);
+  const isValidCode = (c) => /^[A-HJKMNP-Z2-9]{10}$/.test(c || '');
+
+  // Unused codes stop working after this many hours
+  const CODE_TTL_HOURS = 24;
+  const expiresAt = (s) => s.created + CODE_TTL_HOURS * 3600e3;
+  function expiryText(s) {
+    const left = expiresAt(s) - Date.now();
+    if (left <= 0) return 'expired';
+    const h = Math.floor(left / 3600e3), m = Math.floor((left % 3600e3) / 60e3);
+    return 'expires in ' + (h ? h + 'h ' : '') + m + 'm';
+  }
+  const clientLink = (code) => new URL('index.html', location.href).href + '#c=' + pretty(code);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function toast(text) {
     $('toast').textContent = text;
@@ -246,12 +295,16 @@
       }
       s.conn = conn;
       s.clientName = (conn.metadata && conn.metadata.name) || '';
+      s.approved = false;
+      s.secCode = '';
       conn.on('open', () => {
-        s.state = 'connected';
-        conn.send(welcomeMsg());
+        s.state = 'pending';
         render();
         beep(660);
-        toast((s.clientName || s.label || 'A client') + ' connected (code ' + s.code + ')');
+        toast((s.clientName || s.label || 'A client') + ' wants to connect (code ' + pretty(s.code) + ')');
+        securityCode(conn.peerConnection).then((c) => { if (s.conn === conn) { s.secCode = c; render(); } });
+        // Not allowed within 3 minutes → reject automatically
+        setTimeout(() => { if (s.conn === conn && !s.approved) rejectClient(s, 'timeout'); }, 180e3);
       });
       conn.on('data', (d) => {
         if (!d || typeof d !== 'object') return;
@@ -261,6 +314,7 @@
           render();
           if (s.mobile) toast((s.clientName || 'The client') + ' is on a phone — they cannot share the screen');
         }
+        if (!s.approved) return; // ignore everything until you allow the client
         if (d.t === 'stopped') { clearCall(s); s.state = 'connected'; render(); }
         if (d.t === 'surface') { s.surface = d.v; render(); }
       });
@@ -268,11 +322,13 @@
         if (s.conn !== conn) return;
         s.conn = null;
         clearCall(s);
-        if (!s.deleted) { s.state = peer.open ? 'waiting' : 'offline'; render(); toast('Client left session ' + s.code); }
+        if (!s.deleted) { s.state = peer.open ? 'waiting' : 'offline'; render(); toast('Client left session ' + pretty(s.code)); }
       });
     });
 
     peer.on('call', (call) => {
+      // Only the client you allowed, over the same connection, may send video
+      if (!s.approved || !s.conn || call.peer !== s.conn.peer) { try { call.close(); } catch {} return; }
       if (s.call) { try { s.call.close(); } catch {} }
       s.call = call;
       s.ice = 'new';
@@ -307,6 +363,21 @@
       if (e.type === 'unavailable-id') { s.state = 'taken'; render(); }
       else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { s.state = 'offline'; render(); }
     });
+  }
+
+  function allowClient(s) {
+    if (!s.conn || s.approved) return;
+    s.approved = true;
+    s.state = 'connected';
+    s.conn.send(welcomeMsg());
+    render();
+  }
+  function rejectClient(s, why) {
+    if (!s.conn) return;
+    const conn = s.conn;
+    try { conn.send({ t: 'rejected', why: why || '' }); } catch {}
+    setTimeout(() => { try { conn.close(); } catch {} }, 300);
+    toast('Connection rejected');
   }
 
   function clearCall(s) { s.call = null; s.stream = null; s.ice = ''; s.surface = ''; }
@@ -362,21 +433,25 @@
         let status = s.state === 'connected' || s.state === 'sharing'
           ? (s.state === 'sharing' ? 'Sharing: ' : 'Connected: ') + esc(who)
           : STATUS[s.state];
+        if (s.state === 'pending') status = esc(who) + ' wants to connect';
         if (s.state === 'connected' && s.mobile) status = esc(who) + ' is on a phone — cannot share';
         if (s.state === 'sharing' && (s.surface === 'window' || s.surface === 'browser')) status = esc(who) + ' shares ' + SURFACE[s.surface];
         if (s.state === 'sharing' && s.ice === 'failed') status = 'Video blocked by network';
         else if (s.state === 'sharing' && !iceOk(s)) status = 'Connecting video: ' + esc(who);
         return '<div class="card session' + (selected === s.code ? ' selected' : '') + '">' +
           '<div class="top"><div><div class="label">' + esc(s.label || 'Client session') + '</div>' +
-          '<div class="code">' + s.code + '</div></div>' +
+          '<div class="code">' + pretty(s.code) + '</div>' +
+          '<div class="hint" style="margin:-4px 0 6px">' + (s.conn ? 'in use' : expiryText(s)) + ' · one session only</div></div>' +
           '<button class="ghost" title="Delete session" data-act="delete" data-code="' + s.code + '">✕</button></div>' +
           '<span class="pill s-' + s.state + '"><span class="dot"></span>' + status + '</span>' +
           (s.stream ? '<video data-code="' + s.code + '" data-act="view" autoplay muted playsinline></video>' : '') +
+          (s.conn && s.secCode ? '<div class="sec">Security code: <b>' + s.secCode + '</b><br><span>Ask the client to read the code on their screen. Different code = do not continue.</span></div>' : '') +
           '<div class="row actions">' +
+            (s.state === 'pending' ? '<button class="primary sm" data-act="allow" data-code="' + s.code + '">Allow</button><button class="danger sm" data-act="reject" data-code="' + s.code + '">Reject</button>' : '') +
             '<button class="secondary sm" data-act="link" data-code="' + s.code + '">Copy link</button>' +
             (s.state === 'connected' ? '<button class="primary sm" data-act="ask" data-code="' + s.code + '">Ask to share</button>' : '') +
             (s.state === 'sharing' ? '<button class="primary sm" data-act="view" data-code="' + s.code + '">View</button>' : '') +
-            (s.conn ? '<button class="secondary sm" data-act="end" data-code="' + s.code + '">End</button>' : '') +
+            (s.conn ? '<button class="secondary sm" data-act="end" data-code="' + s.code + '">End &amp; close code</button>' : '') +
           '</div></div>';
       }).join('');
       list.querySelectorAll('video[data-code]').forEach((v) => {
@@ -403,14 +478,14 @@
       } else {
         $('overlay').hidden = true;
       }
-      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + ' · code ' + s.code +
+      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + ' · code ' + pretty(s.code) +
         (SURFACE[s.surface] ? ' · ' + SURFACE[s.surface] : '');
       $('soundBtn').hidden = !s.stream.getAudioTracks().length;
     } else {
       video.srcObject = null;
       $('overlay').innerHTML = HOWTO;
       $('overlay').hidden = false;
-      $('viewTitle').textContent = s ? 'Session ' + s.code + ' — not sharing yet' : 'No screen selected';
+      $('viewTitle').textContent = s ? 'Session ' + pretty(s.code) + ' — not sharing yet' : 'No screen selected';
       $('soundBtn').hidden = true;
     }
   }
@@ -423,7 +498,7 @@
     save();
     render();
     copy(clientLink(s.code));
-    toast('Code ' + s.code + ' created — link copied');
+    toast('Code ' + pretty(s.code) + ' created — link copied');
   });
 
   $('list').addEventListener('click', (e) => {
@@ -433,11 +508,21 @@
     if (!s) return;
     const act = el.dataset.act;
     if (act === 'link') { copy(clientLink(s.code)); toast('Link copied'); }
+    if (act === 'allow') { allowClient(s); toast('Client allowed'); }
+    if (act === 'reject') { rejectClient(s, 'agent'); }
     if (act === 'ask' && s.conn) { s.conn.send({ t: 'request' }); toast('Request sent to the client'); }
     if (act === 'view') { selected = s.code; render(); }
-    if (act === 'end') { endSession(s); toast('Session ended'); }
-    if (act === 'delete') { if (confirm('Delete session ' + s.code + '? The code will stop working.')) deleteSession(s); }
+    if (act === 'end') { deleteSession(s); toast('Session ended — code ' + pretty(s.code) + ' no longer works'); }
+    if (act === 'delete') { if (confirm('Delete session ' + pretty(s.code) + '? The code will stop working.')) deleteSession(s); }
   });
+
+  $('wipeBtn').onclick = () => {
+    if (!confirm('Close ALL codes and delete everything this panel saved in this browser?')) return;
+    [...sessions.values()].forEach((s) => deleteSession(s));
+    try { Object.keys(localStorage).filter((k) => k.startsWith('sl-')).forEach((k) => localStorage.removeItem(k)); } catch {}
+    ['agentName', 'meetLink', 'waNumber'].forEach((id) => ($(id).value = ''));
+    toast('All codes closed, data wiped');
+  };
 
   $('soundBtn').onclick = () => {
     const v = $('remote');
@@ -457,7 +542,14 @@
   if (typeof Peer === 'undefined') {
     document.body.innerHTML = '<div style="padding:40px;text-align:center">Could not load the page. Check your internet connection and reload.</div>';
   } else {
-    loadSaved().forEach((x) => createSession(x.label, x.code, x.created));
+    loadSaved()
+      .filter((x) => isValidCode(x.code) && x.created + CODE_TTL_HOURS * 3600e3 > Date.now())
+      .forEach((x) => createSession(x.label, x.code, x.created));
+    save();
+    setInterval(() => {
+      sessions.forEach((s) => { if (!s.conn && Date.now() > expiresAt(s)) { deleteSession(s); toast('Code ' + pretty(s.code) + ' expired'); } });
+      render();
+    }, 60e3);
     render();
   }
 </script>
