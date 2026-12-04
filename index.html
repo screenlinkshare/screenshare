@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ScreenLink — Connect to support</title>
+<meta name="referrer" content="no-referrer">
 <style>
   :root {
     --bg: #f6f7f9; --card: #ffffff; --ink: #14171c; --muted: #5d6573;
@@ -27,7 +28,7 @@
   label { display: block; font-size: 14px; font-weight: 600; margin: 0 0 6px; }
   input { width: 100%; font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
   input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  #codeInput { font-size: 28px; letter-spacing: 0.3em; text-align: center; font-variant-numeric: tabular-nums; }
+  #codeInput { font-size: 24px; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; }
   .field { margin-bottom: 16px; }
   button { font: inherit; border: 0; border-radius: 10px; padding: 13px 20px; cursor: pointer; font-weight: 600; }
   button:disabled { opacity: .5; cursor: not-allowed; }
@@ -48,6 +49,9 @@
   .pulse-btn { animation: glow 1.2s infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
   .stack { display: flex; flex-direction: column; gap: 10px; }
+  .sec { font-size: 14px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); }
+  .sec b { font-size: 26px; letter-spacing: .1em; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .sec span { font-size: 13px; }
   a.btn { display: block; text-align: center; text-decoration: none; border-radius: 10px; padding: 13px 20px; font-weight: 600; }
   a.btn.primary { color: #fff; }
   a.btn.wa { background: #25d366; color: #fff; }
@@ -70,14 +74,25 @@
     <p>Enter the code you received from your support agent. Nothing to install, no sign-up.</p>
     <div class="field">
       <label for="codeInput">Your code</label>
-      <input id="codeInput" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000">
+      <input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="XXXXX-XXXXX">
     </div>
     <div class="field">
       <label for="nameInput">Your name <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
       <input id="nameInput" maxlength="40" placeholder="e.g. Anna">
     </div>
+    <div class="warn" style="background:color-mix(in srgb, var(--accent) 8%, transparent)">
+      <b>Stay safe:</b> only connect if <b>you</b> contacted our support. Never share your screen with someone who called you unexpectedly. We will never ask you to show passwords, PINs, card numbers or one-time codes.
+    </div>
     <button id="connectBtn" class="primary full">Connect</button>
     <div id="enterMsg" class="msg"></div>
+  </section>
+
+  <!-- Step 1b: waiting for the agent to allow -->
+  <section id="waiting" class="card center" hidden>
+    <h2>Waiting for the agent</h2>
+    <p>The support agent will let you in in a moment.</p>
+    <div class="sec" id="secBox" hidden>Security code<br><b id="secCode"></b><br><span>The agent may ask you to read this code. It must match the code on their screen.</span></div>
+    <button class="secondary full" onclick="location.reload()" style="margin-top:16px">Cancel</button>
   </section>
 
   <!-- Step 2: connected, ready to share -->
@@ -107,6 +122,7 @@
       <button id="leaveBtn" class="secondary full">Disconnect</button>
     </div>
     <div id="connMsg" class="msg"></div>
+    <div id="connSec" class="msg" style="font-family:ui-monospace,Menlo,Consolas,monospace"></div>
   </section>
 
   <!-- Step 3: sharing -->
@@ -133,7 +149,9 @@
   </section>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<!-- PeerJS: uses peerjs.min.js from this site if you uploaded it, otherwise the CDN -->
+<script src="peerjs.min.js"></script>
+<script>if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
 <script>
   // ===== Settings (must be the same in admin.html and index.html) =====
   const PREFIX = 'screenlink-demo-7k2';
@@ -147,14 +165,35 @@
 
   ];
 
-  const ICE = { iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    ...TURN_SERVERS
-  ] };
+  // Privacy: hide your and the client's real IP addresses from each other by sending
+  // all video through the TURN relay. Works only when TURN_SERVERS is filled in.
+  const RELAY_ONLY = false;
+
+  const ICE = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      ...TURN_SERVERS
+    ],
+    iceTransportPolicy: RELAY_ONLY && TURN_SERVERS.length ? 'relay' : 'all'
+  };
+
+  // Security code: both sides compute it from the encryption keys of THIS connection.
+  // If someone sits in the middle, the codes on the two screens will NOT match.
+  async function securityCode(pc) {
+    const fp = (sdp) => ((sdp || '').match(/a=fingerprint:\S+ ([0-9A-F:]+)/i) || [])[1] || '';
+    for (let i = 0; i < 40 && !(pc && pc.localDescription && pc.remoteDescription); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!pc || !pc.localDescription || !pc.remoteDescription) return '';
+    const parts = [fp(pc.localDescription.sdp), fp(pc.remoteDescription.sdp)].map((x) => x.toUpperCase()).sort();
+    if (!parts[0] || !parts[1]) return '';
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('|'))));
+    const n = ((hash[0] << 24) >>> 0) + (hash[1] << 16) + (hash[2] << 8) + hash[3];
+    const s = String(n % 100000000).padStart(8, '0');
+    return s.slice(0, 4) + ' ' + s.slice(4);
+  }
 
   const $ = (id) => document.getElementById(id);
-  const screens = ['enter', 'connected', 'sharing', 'ended'];
+  const screens = ['enter', 'waiting', 'connected', 'sharing', 'ended'];
   const show = (id) => screens.forEach((s) => ($(s).hidden = s !== id));
   // Phones and tablets expose the API but always refuse, so detect them separately
   const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) ||
@@ -181,9 +220,14 @@
   let agent = 'Support', closing = false, adminId = '', opened = false;
 
   const params = new URLSearchParams(location.hash.slice(1));
-  if (params.get('c')) $('codeInput').value = params.get('c').replace(/\D/g, '').slice(0, 6);
+  // Codes: 10 characters, shown as XXXXX-XXXXX
+  const cleanCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  const prettyCode = (c) => c.length > 5 ? c.slice(0, 5) + '-' + c.slice(5) : c;
+  if (params.get('c')) $('codeInput').value = prettyCode(cleanCode(params.get('c')));
+  // Remove the code from the address bar so it is not left in history or screenshots
+  if (location.hash) history.replaceState(null, '', location.pathname);
   try { $('nameInput').value = localStorage.getItem('sl-name') || ''; } catch {}
-  $('codeInput').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); });
+  $('codeInput').addEventListener('input', (e) => { e.target.value = prettyCode(cleanCode(e.target.value)); });
 
   const enterMsg = (t, err) => { $('enterMsg').textContent = t; $('enterMsg').className = 'msg' + (err ? ' err' : ''); };
 
@@ -224,9 +268,9 @@
 
   // ---------- Step 1: connect ----------
   $('connectBtn').onclick = () => {
-    const code = $('codeInput').value;
+    const code = cleanCode($('codeInput').value);
     const name = $('nameInput').value.trim();
-    if (code.length !== 6) { enterMsg('Please enter the 6-digit code.', true); $('codeInput').focus(); return; }
+    if (!/^[A-HJKMNP-Z2-9]{10}$/.test(code)) { enterMsg('Please enter the full code from your support agent (10 characters).', true); $('codeInput').focus(); return; }
     try { localStorage.setItem('sl-name', name); } catch {}
 
     $('connectBtn').disabled = true;
@@ -243,7 +287,13 @@
         conn.send({ t: 'hello', name, mobile: !canShare });
         $('shareBtn').disabled = !canShare;
         $('noshare').hidden = canShare;
-        show('connected');
+        show('waiting'); // the agent must allow us first
+        securityCode(conn.peerConnection).then((code) => {
+          if (!code) return;
+          $('secCode').textContent = code;
+          $('secBox').hidden = false;
+          $('connSec').textContent = 'Security code: ' + code;
+        });
       });
       conn.on('data', onData);
       conn.on('close', () => {
@@ -283,8 +333,16 @@
       $('agentLine').textContent = 'Connected to ' + agent;
       $('agentName2').textContent = agent;
       setupPhoneOptions(d.meet, d.wa);
+      if (!$('waiting').hidden) show('connected'); // allowed by the agent
     }
-    if (d.t === 'request' && !stream) {
+    if (d.t === 'rejected') {
+      opened = false;
+      finish('Not connected', d.why === 'timeout'
+        ? 'The support agent did not accept the connection in time. Please contact support again.'
+        : 'The support agent did not accept this connection.');
+      return;
+    }
+    if (d.t === 'request' && !stream && $('waiting').hidden) {
       $('requestBox').hidden = false;
       $('shareBtn').classList.add('pulse-btn');
       beep();
