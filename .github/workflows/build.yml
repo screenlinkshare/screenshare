@@ -38,6 +38,7 @@ jobs:
       - name: Build APK
         run: |
           flutter pub get
+          dart run flutter_launcher_icons
           flutter build apk --release
 
       - name: Sign APK
