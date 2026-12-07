@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScreenLink — Connect to support</title>
+<meta name="referrer" content="no-referrer">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #14171c; --muted: #5d6573;
+    --line: #e2e5ea; --accent: #2563eb; --danger: #dc2626; --ok: #16a34a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #171a21; --ink: #eef0f3; --muted: #9aa3b2; --line: #272c36; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 16px 24px; }
+  .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
+  .logo svg { width: 16px; height: 16px; }
+  header b { font-size: 17px; }
+  main { max-width: 560px; margin: 0 auto; padding: 8px 24px 48px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.02em; }
+  h2 { font-size: 21px; margin: 0 0 6px; }
+  p { margin: 0 0 16px; color: var(--muted); }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 0 0 6px; }
+  input { width: 100%; font: inherit; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  #codeInput { font-size: 24px; letter-spacing: 0.12em; text-align: center; text-transform: uppercase; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .field { margin-bottom: 16px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 13px 20px; cursor: pointer; font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .primary { background: var(--accent); color: #fff; }
+  .full { width: 100%; }
+  .secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .danger { background: var(--danger); color: #fff; }
+  .msg { font-size: 14px; margin-top: 12px; min-height: 21px; color: var(--muted); }
+  .msg.err { color: var(--danger); }
+  .note { font-size: 13px; color: var(--muted); margin-top: 16px; }
+  .warn { background: color-mix(in srgb, var(--danger) 10%, transparent); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 16px; }
+  .request { background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid var(--accent); border-radius: 10px; padding: 12px 14px; font-weight: 600; margin-bottom: 16px; }
+  .center { text-align: center; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); margin-bottom: 16px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+  .live-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--danger); display: inline-block; margin-right: 8px; animation: pulse 1.6s infinite; vertical-align: middle; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .pulse-btn { animation: glow 1.2s infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  .sec { font-size: 14px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); }
+  .sec b { font-size: 26px; letter-spacing: .1em; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .sec span { font-size: 13px; }
+  a.btn { display: block; text-align: center; text-decoration: none; border-radius: 10px; padding: 13px 20px; font-weight: 600; }
+  a.btn.primary { color: #fff; }
+  a.btn.wa { background: #25d366; color: #fff; }
+  .steps { margin: 6px 0 10px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  details { margin-bottom: 8px; font-size: 14px; }
+  summary { cursor: pointer; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5 14h6"/></svg></div>
+  <b>ScreenLink</b>
+</header>
+
+<main>
+  <!-- Step 1: enter code -->
+  <section id="enter" class="card">
+    <h1>Connect to support</h1>
+    <p>Enter the code you received from your support agent. Nothing to install, no sign-up.</p>
+    <div class="field">
+      <label for="codeInput">Your code</label>
+      <input id="codeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="11" placeholder="XXXXX-XXXXX">
+    </div>
+    <div class="field">
+      <label for="nameInput">Your name <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+      <input id="nameInput" maxlength="40" placeholder="e.g. Anna">
+    </div>
+    <div class="warn" style="background:color-mix(in srgb, var(--accent) 8%, transparent)">
+      <b>Stay safe:</b> only connect if <b>you</b> contacted our support. Never share your screen with someone who called you unexpectedly. We will never ask you to show passwords, PINs, card numbers or one-time codes.
+    </div>
+    <div id="androidBox" class="request" style="font-weight:400" hidden>
+      <b>On an Android phone?</b> To share your phone screen, install our app, open it and enter the same code.
+      <a id="androidBtn" class="btn primary full" style="margin-top:10px" rel="noopener">Download the ScreenLink app</a>
+      <div class="note" style="margin-top:8px">If your phone asks, allow installing apps from your browser. Only download the app from this page.</div>
+    </div>
+    <button id="connectBtn" class="primary full">Connect</button>
+    <div id="enterMsg" class="msg"></div>
+  </section>
+
+  <!-- Step 1b: waiting for the agent to allow -->
+  <section id="waiting" class="card center" hidden>
+    <h2>Waiting for the agent</h2>
+    <p>The support agent will let you in in a moment.</p>
+    <div class="sec" id="secBox" hidden>Security code<br><b id="secCode"></b><br><span>The agent may ask you to read this code. It must match the code on their screen.</span></div>
+    <button class="secondary full" onclick="location.reload()" style="margin-top:16px">Cancel</button>
+  </section>
+
+  <!-- Step 2: connected, ready to share -->
+  <section id="connected" class="card center" hidden>
+    <div class="badge"><span class="dot"></span><span id="agentLine">Connected to Support</span></div>
+    <h2>You are connected</h2>
+    <p>When the support agent asks, press the button below and choose <b>Entire screen</b>. They will only see your screen — they cannot click or type on your computer.</p>
+    <div id="requestBox" class="request" hidden>The support agent is asking you to share your screen.</div>
+    <div id="noshare" class="warn" hidden>Phones and tablets cannot share the screen from a browser. Please open this link on a computer in Chrome, Edge or Firefox — the code stays the same.</div>
+    <div id="phoneBox" hidden style="text-align:left">
+      <div class="request" style="font-weight:400">
+        <b>On a phone?</b> Share your screen through an app instead:
+      </div>
+      <div class="stack" style="margin-bottom:12px">
+        <a id="androidBtn2" class="btn primary full" rel="noopener" hidden>Use the ScreenLink app (Android)</a>
+        <a id="meetBtn" class="btn primary full" target="_blank" rel="noopener" hidden>Share screen via Google Meet</a>
+        <a id="waBtn" class="btn wa full" target="_blank" rel="noopener" hidden>Share screen via WhatsApp</a>
+      </div>
+      <details id="meetHelp" hidden><summary><b>How to share in Google Meet</b></summary>
+        <ol class="steps"><li>Tap the button above — the Meet app opens (install it if asked).</li><li>Tap <b>Join</b>.</li><li>Tap <b>⋯ More</b> → <b>Share screen</b> → <b>Start broadcast / Start now</b>.</li></ol>
+      </details>
+      <details id="waHelp" hidden><summary><b>How to share in WhatsApp</b></summary>
+        <ol class="steps"><li>Tap the button above — a chat with the support agent opens.</li><li>Start a <b>video call</b> (camera icon).</li><li>During the call tap the <b>share screen</b> icon (phone with arrow) → <b>Start now</b>.</li></ol>
+      </details>
+    </div>
+    <div class="stack">
+      <button id="shareBtn" class="primary full">Share my screen</button>
+      <button id="leaveBtn" class="secondary full">Disconnect</button>
+    </div>
+    <div id="connMsg" class="msg"></div>
+    <div id="connSec" class="msg" style="font-family:ui-monospace,Menlo,Consolas,monospace"></div>
+  </section>
+
+  <!-- Step 3: sharing -->
+  <section id="sharing" class="card center" hidden>
+    <h2><span class="live-dot"></span>You are sharing your screen</h2>
+    <p><span id="agentName2">The support agent</span> can see your screen. They cannot control your computer.</p>
+    <div id="partialBox" class="warn" hidden>
+      <div id="partialText" style="margin-bottom:10px"></div>
+      <button id="switchBtn" class="primary full">Share my entire screen instead</button>
+    </div>
+    <div class="request" style="font-weight:400;text-align:left">
+      You can now <b>minimize this window</b> and open any app, folder or browser — the agent will see it.<br>
+      <b>Do not close this tab</b>, or sharing will stop.
+    </div>
+    <button id="stopBtn" class="danger full">Stop sharing</button>
+    <div id="shareNote" class="msg"></div>
+  </section>
+
+  <!-- End -->
+  <section id="ended" class="card center" hidden>
+    <h2 id="endTitle">Session ended</h2>
+    <p id="endText">Thank you! You can close this tab.</p>
+    <button class="primary" onclick="location.reload()">Connect again</button>
+  </section>
+</main>
+
+<!-- PeerJS: uses peerjs.min.js from this site if you uploaded it, otherwise the CDN -->
+<script src="peerjs.min.js"></script>
+<script>if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
+<script>
+  // ===== Settings (must be the same in admin.html and index.html) =====
+  const PREFIX = 'screenlink-demo-7k2';
+
+  // Android app (built by the screenlink-android repository). Leave '' to hide the button.
+  const ANDROID_APP_URL = 'https://github.com/screenlinkshare/screenshare/releases/latest/download/ScreenLink.apk';
+
+  // TURN servers relay the video when a network blocks direct connections
+  // (black screen while the status says "Sharing"). Paste the "iceServers" list
+  // from your free Metered / Open Relay dashboard between the brackets, e.g.:
+  //   { urls: 'turn:standard.relay.metered.ca:80', username: 'XXXX', credential: 'YYYY' },
+  //   { urls: 'turn:standard.relay.metered.ca:443?transport=tcp', username: 'XXXX', credential: 'YYYY' },
+  const TURN_SERVERS = [
+
+  ];
+
+  // Privacy: hide your and the client's real IP addresses from each other by sending
+  // all video through the TURN relay. Works only when TURN_SERVERS is filled in.
+  const RELAY_ONLY = false;
+
+  const ICE = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      ...TURN_SERVERS
+    ],
+    iceTransportPolicy: RELAY_ONLY && TURN_SERVERS.length ? 'relay' : 'all'
+  };
+
+  // Security code: both sides compute it from the encryption keys of THIS connection.
+  // If someone sits in the middle, the codes on the two screens will NOT match.
+  async function securityCode(pc) {
+    const fp = (sdp) => ((sdp || '').match(/a=fingerprint:\S+ ([0-9A-F:]+)/i) || [])[1] || '';
+    for (let i = 0; i < 40 && !(pc && pc.localDescription && pc.remoteDescription); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!pc || !pc.localDescription || !pc.remoteDescription) return '';
+    const parts = [fp(pc.localDescription.sdp), fp(pc.remoteDescription.sdp)].map((x) => x.toUpperCase()).sort();
+    if (!parts[0] || !parts[1]) return '';
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('|'))));
+    const n = ((hash[0] << 24) >>> 0) + (hash[1] << 16) + (hash[2] << 8) + hash[3];
+    const s = String(n % 100000000).padStart(8, '0');
+    return s.slice(0, 4) + ' ' + s.slice(4);
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const screens = ['enter', 'waiting', 'connected', 'sharing', 'ended'];
+  const show = (id) => screens.forEach((s) => ($(s).hidden = s !== id));
+  // Phones and tablets expose the API but always refuse, so detect them separately
+  const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); // iPadOS
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  const canShare = !isMobile && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+
+  let peer = null, conn = null, call = null, stream = null;
+
+  // Ask the browser to open the picker on "Entire screen" (Chrome / Edge),
+  // so the agent sees every app, not only this tab.
+  const PICKER = {
+    video: { frameRate: 30, displaySurface: 'monitor' },
+    audio: true,
+    monitorTypeSurfaces: 'include',
+    selfBrowserSurface: 'exclude',
+    surfaceSwitching: 'include',
+    systemAudio: 'include'
+  };
+  const surfaceOf = (s) => {
+    const t = s && s.getVideoTracks()[0];
+    return (t && t.getSettings && t.getSettings().displaySurface) || 'unknown';
+  };
+  let agent = 'Support', closing = false, adminId = '', opened = false;
+
+  const params = new URLSearchParams(location.hash.slice(1));
+  // Codes: 10 characters, shown as XXXXX-XXXXX
+  const cleanCode = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  const prettyCode = (c) => c.length > 5 ? c.slice(0, 5) + '-' + c.slice(5) : c;
+  if (params.get('c')) $('codeInput').value = prettyCode(cleanCode(params.get('c')));
+  // Remove the code from the address bar so it is not left in history or screenshots
+  if (location.hash) history.replaceState(null, '', location.pathname);
+  try { $('nameInput').value = localStorage.getItem('sl-name') || ''; } catch {}
+  $('codeInput').addEventListener('input', (e) => { e.target.value = prettyCode(cleanCode(e.target.value)); });
+
+  const enterMsg = (t, err) => { $('enterMsg').textContent = t; $('enterMsg').className = 'msg' + (err ? ' err' : ''); };
+
+  function finish(title, text) {
+    if (closing) return;
+    closing = true;
+    stopStream();
+    setTimeout(() => { try { peer && peer.destroy(); } catch {} }, 300);
+    $('endTitle').textContent = title;
+    $('endText').textContent = text;
+    show('ended');
+  }
+
+  function resetToEnter(text) {
+    stopStream();
+    try { peer && peer.destroy(); } catch {}
+    peer = conn = null;
+    $('connectBtn').disabled = false;
+    show('enter');
+    enterMsg(text, true);
+  }
+
+  function stopStream() {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    if (call) { try { call.close(); } catch {} }
+    call = null;
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.08;
+      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.15);
+    } catch {}
+  }
+
+  // ---------- Step 1: connect ----------
+  $('connectBtn').onclick = () => {
+    const code = cleanCode($('codeInput').value);
+    const name = $('nameInput').value.trim();
+    if (!/^[A-HJKMNP-Z2-9]{10}$/.test(code)) { enterMsg('Please enter the full code from your support agent (10 characters).', true); $('codeInput').focus(); return; }
+    try { localStorage.setItem('sl-name', name); } catch {}
+
+    $('connectBtn').disabled = true;
+    enterMsg('Connecting…');
+    adminId = PREFIX + '-' + code;
+    opened = false;
+
+    peer = new Peer({ config: ICE });
+
+    peer.on('open', () => {
+      conn = peer.connect(adminId, { reliable: true, metadata: { name } });
+      conn.on('open', () => {
+        opened = true;
+        conn.send({ t: 'hello', name, mobile: !canShare });
+        $('shareBtn').disabled = !canShare;
+        $('noshare').hidden = canShare;
+        show('waiting'); // the agent must allow us first
+        securityCode(conn.peerConnection).then((code) => {
+          if (!code) return;
+          $('secCode').textContent = code;
+          $('secBox').hidden = false;
+          $('connSec').textContent = 'Security code: ' + code;
+        });
+      });
+      conn.on('data', onData);
+      conn.on('close', () => {
+        if (opened) finish('Session ended', 'The support agent closed the session. Thank you!');
+      });
+    });
+
+    peer.on('error', (e) => {
+      if (closing) return;
+      if (e.type === 'peer-unavailable') resetToEnter('This code is not active. Check the code or ask your support agent for a new one.');
+      else if (!opened) resetToEnter('Could not connect (' + e.type + '). Please try again.');
+    });
+
+    setTimeout(() => {
+      if (!opened && !closing && peer && !$('enter').hidden) resetToEnter('Connection is taking too long. Please check the code and try again.');
+    }, 15000);
+  };
+
+  // On phones: offer Google Meet / WhatsApp, which can share the screen as apps
+  function setupPhoneOptions(meet, wa) {
+    if (canShare) return;
+    const okMeet = /^https:\/\/meet\.google\.com\//.test(meet || '');
+    const okWa = /^[0-9]{6,15}$/.test(wa || '');
+    $('meetBtn').hidden = $('meetHelp').hidden = !okMeet;
+    $('waBtn').hidden = $('waHelp').hidden = !okWa;
+    if (okMeet) $('meetBtn').href = meet;
+    if (okWa) $('waBtn').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hi! I am ready to share my screen (code ' + $('codeInput').value + ').');
+    const okApp = isAndroid && !!ANDROID_APP_URL;
+    $('androidBtn2').hidden = !okApp;
+    if (okApp) $('androidBtn2').href = ANDROID_APP_URL;
+    $('phoneBox').hidden = !(okMeet || okWa || okApp);
+    $('noshare').hidden = okMeet || okWa || okApp;
+    $('shareBtn').hidden = true;
+  }
+
+  function onData(d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'welcome') {
+      agent = d.agent || 'Support';
+      $('agentLine').textContent = 'Connected to ' + agent;
+      $('agentName2').textContent = agent;
+      setupPhoneOptions(d.meet, d.wa);
+      if (!$('waiting').hidden) show('connected'); // allowed by the agent
+    }
+    if (d.t === 'rejected') {
+      opened = false;
+      finish('Not connected', d.why === 'timeout'
+        ? 'The support agent did not accept the connection in time. Please contact support again.'
+        : 'The support agent did not accept this connection.');
+      return;
+    }
+    if (d.t === 'request' && !stream && $('waiting').hidden) {
+      $('requestBox').hidden = false;
+      $('shareBtn').classList.add('pulse-btn');
+      beep();
+    }
+    if (d.t === 'busy') {
+      opened = false;
+      resetToEnter('Someone else is already using this code. Ask your support agent for a new one.');
+    }
+    if (d.t === 'end') finish('Session ended', 'The support agent ended the session. Thank you!');
+  }
+
+  // ---------- Step 2: share ----------
+  $('shareBtn').onclick = async () => {
+    $('connMsg').textContent = '';
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia(PICKER);
+    } catch {
+      $('connMsg').textContent = 'Nothing was selected to share. Press the button again when you are ready.';
+      return;
+    }
+    call = peer.call(adminId, stream, { metadata: { name: $('nameInput').value.trim() } });
+    watchClientIce(call);
+    $('requestBox').hidden = true;
+    $('shareBtn').classList.remove('pulse-btn');
+    show('sharing');
+    stream.getVideoTracks()[0].addEventListener('ended', stopSharing); // "Stop sharing" in the browser bar
+    reportSurface();
+  };
+
+  function watchClientIce(thisCall) {
+    const pc = thisCall.peerConnection;
+    if (!pc) return;
+    $('shareNote').textContent = 'Connecting video…';
+    const update = () => {
+      if (call !== thisCall) return;
+      const st = pc.iceConnectionState;
+      if (st === 'connected' || st === 'completed') $('shareNote').textContent = '';
+      else if (st === 'failed') $('shareNote').textContent = 'Your network is blocking the video. Try another network, for example a phone hotspot.';
+    };
+    pc.addEventListener('iceconnectionstatechange', update);
+  }
+
+  function reportSurface() {
+    const surface = surfaceOf(stream);
+    try { conn && conn.send({ t: 'surface', v: surface }); } catch {}
+    const partial = surface === 'browser' || surface === 'window';
+    $('partialBox').hidden = !partial;
+    $('partialText').textContent = surface === 'browser'
+      ? 'You are sharing only one browser tab. If you switch to another app or tab, the support agent will not see it.'
+      : 'You are sharing only one window. If you switch to another app, the support agent will not see it.';
+  }
+
+  // Replace a tab/window share with the entire screen without reconnecting
+  $('switchBtn').onclick = async () => {
+    let next;
+    try { next = await navigator.mediaDevices.getDisplayMedia(PICKER); } catch { return; }
+    const track = next.getVideoTracks()[0];
+    const sender = call && call.peerConnection && call.peerConnection.getSenders().find((x) => x.track && x.track.kind === 'video');
+    if (!sender) { next.getTracks().forEach((t) => t.stop()); return; }
+    await sender.replaceTrack(track);
+    const old = stream;
+    stream = next;
+    old.getTracks().forEach((t) => t.stop());
+    track.addEventListener('ended', stopSharing);
+    reportSurface();
+  };
+
+  function stopSharing() {
+    if (!stream) return;
+    stopStream();
+    try { conn && conn.send({ t: 'stopped' }); } catch {}
+    if (!closing) show('connected');
+  }
+  $('stopBtn').onclick = stopSharing;
+
+  $('leaveBtn').onclick = () => {
+    try { conn && conn.close(); } catch {}
+    finish('Disconnected', 'You left the session. You can close this tab.');
+  };
+
+  window.addEventListener('beforeunload', (e) => {
+    if (stream) { e.preventDefault(); e.returnValue = ''; return; } // "Leave site?" while sharing
+    try { conn && conn.send({ t: 'stopped' }); } catch {}
+  });
+  window.addEventListener('pagehide', () => { try { conn && conn.send({ t: 'stopped' }); } catch {} });
+
+  if (isAndroid && ANDROID_APP_URL) {
+    $('androidBox').hidden = false;
+    $('androidBtn').href = ANDROID_APP_URL;
+  }
+
+  if (typeof Peer === 'undefined') {
+    document.querySelector('main').innerHTML = '<div class="card"><h2>Could not load the page</h2><p>Check your internet connection and reload.</p></div>';
+  }
+</script>
+</body>
+</html>
