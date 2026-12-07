@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ScreenLink — Connect to support</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#2563EB">
 <meta name="referrer" content="no-referrer">
 <style>
   :root {
@@ -49,6 +53,7 @@
   .pulse-btn { animation: glow 1.2s infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
   .stack { display: flex; flex-direction: column; gap: 10px; }
+  #phoneQrImg svg { width: 100%; height: auto; display: block; }
   .sec { font-size: 14px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); }
   .sec b { font-size: 26px; letter-spacing: .1em; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }
   .sec span { font-size: 13px; }
@@ -63,7 +68,7 @@
 </head>
 <body>
 <header>
-  <div class="logo"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5 14h6"/></svg></div>
+  <img src="favicon.svg" alt="" width="28" height="28" style="border-radius:7px;display:block">
   <b>ScreenLink</b>
 </header>
 
@@ -90,6 +95,13 @@
     </div>
     <button id="connectBtn" class="primary full">Connect</button>
     <div id="enterMsg" class="msg"></div>
+    <details id="phoneQr" class="note" hidden style="margin-top:16px">
+      <summary style="cursor:pointer"><b>Want to share your phone screen instead?</b> Scan a QR code</summary>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap">
+        <div id="phoneQrImg" style="width:150px;background:#fff;border-radius:10px;padding:6px"></div>
+        <div style="flex:1;min-width:180px">Point your phone camera at the code. This page opens on the phone with your code filled in.<br><b>Android:</b> download the ScreenLink app there.<br><b>iPhone:</b> use Google Meet or WhatsApp.</div>
+      </div>
+    </details>
   </section>
 
   <!-- Step 1b: waiting for the agent to allow -->
@@ -156,6 +168,7 @@
 </main>
 
 <!-- PeerJS: uses peerjs.min.js from this site if you uploaded it, otherwise the CDN -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="peerjs.min.js"></script>
 <script>if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
 <script>
@@ -441,6 +454,30 @@
     try { conn && conn.send({ t: 'stopped' }); } catch {}
   });
   window.addEventListener('pagehide', () => { try { conn && conn.send({ t: 'stopped' }); } catch {} });
+
+
+  // QR code as SVG (library qrcode-generator); empty string if the library did not load
+  function qrSvg(text, cell) {
+    try {
+      const qr = qrcode(0, 'M');
+      qr.addData(text);
+      qr.make();
+      return qr.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true });
+    } catch { return ''; }
+  }
+
+  // On a computer: QR that opens this page (with the code) on the phone
+  if (!isMobile) {
+    const drawPhoneQr = () => {
+      const code = cleanCode($('codeInput').value);
+      const url = location.origin + location.pathname + (code.length === 10 ? '#c=' + prettyCode(code) : '');
+      const svg = qrSvg(url, 5);
+      $('phoneQr').hidden = !svg;
+      $('phoneQrImg').innerHTML = svg;
+    };
+    drawPhoneQr();
+    $('codeInput').addEventListener('input', drawPhoneQr);
+  }
 
   if (isAndroid && ANDROID_APP_URL) {
     $('androidBox').hidden = false;
