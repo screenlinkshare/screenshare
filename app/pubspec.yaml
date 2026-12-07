@@ -1,0 +1,18 @@
+name: screenlink
+description: ScreenLink — share your phone screen with support (view only).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: ^1.0.0        # WebRTC + Android screen capture (MediaProjection)
+  flutter_background: ^1.3.0    # foreground service required by Android while sharing
+  web_socket_channel: ^3.0.0    # talks to the PeerJS server (same as the website)
+  crypto: ^3.0.3                # security code (SHA-256)
+
+flutter:
+  uses-material-design: true
