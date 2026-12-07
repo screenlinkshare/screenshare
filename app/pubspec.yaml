@@ -14,5 +14,19 @@ dependencies:
   web_socket_channel: ^3.0.0    # talks to the PeerJS server (same as the website)
   crypto: ^3.0.3                # security code (SHA-256)
 
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.1   # makes the app icon from icon.png
+
 flutter:
   uses-material-design: true
+  assets:
+    - icon.png
+
+# App icon (the GitHub build runs: dart run flutter_launcher_icons)
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "icon.png"
+  adaptive_icon_background: "#2563EB"
+  adaptive_icon_foreground: "icon_foreground.png"
+  min_sdk_android: 21
