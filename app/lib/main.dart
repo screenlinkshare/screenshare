@@ -293,7 +293,16 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text(kAppName)),
+      appBar: AppBar(
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(7),
+            child: Image.asset('icon.png', width: 28, height: 28),
+          ),
+          const SizedBox(width: 10),
+          const Text(kAppName),
+        ]),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
