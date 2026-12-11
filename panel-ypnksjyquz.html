@@ -85,6 +85,7 @@
   .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
   .msg.them { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .msg small { display: block; font-size: 10px; opacity: .7; margin-top: 2px; }
+  .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
   .quick { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-top: 1px solid var(--line); }
   .quick button { font-size: 11px; padding: 4px 8px; font-weight: 500; }
   .chat form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
@@ -835,6 +836,9 @@
   $('quick').innerHTML = QUICK.map((q, i) => '<button type="button" class="secondary" data-q="' + i + '">' + esc(q) + '</button>').join('');
   $('quick').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) sendChat(QUICK[+b.dataset.q]); });
   const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // Only http(s) addresses become links; everything else stays plain text
+  const linkify = (t) => esc(t).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,
+    (u) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer nofollow">' + u + '</a>');
   function addMsg(s, from, text) {
     s.chat = s.chat || [];
     s.chat.push({ from, text: String(text).slice(0, 1000), ts: Date.now() });
@@ -868,7 +872,7 @@
     if (list.length === lastChatLen && lastChatCode === s.code) return;
     lastChatLen = list.length; lastChatCode = s.code;
     $('msgs').innerHTML = list.length
-      ? list.map((m) => '<div class="msg ' + (m.from === 'agent' ? 'me' : 'them') + '">' + esc(m.text) + '<small>' + fmtTime(m.ts) + '</small></div>').join('')
+      ? list.map((m) => '<div class="msg ' + (m.from === 'agent' ? 'me' : 'them') + '">' + linkify(m.text) + '<small>' + fmtTime(m.ts) + '</small></div>').join('')
       : '<div class="hint">' + (can ? 'No messages yet. Write to the client or use a quick phrase.' : 'Allow the client first.') + '</div>';
     $('msgs').scrollTop = $('msgs').scrollHeight;
   }
