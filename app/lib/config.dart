@@ -30,3 +30,8 @@ Map<String, dynamic> iceConfig() => {
       'iceTransportPolicy': (kRelayOnly && kTurnServers.isNotEmpty) ? 'relay' : 'all',
       'sdpSemantics': 'unified-plan',
     };
+
+/// Team server: the app connects only to codes created in the real admin panel.
+/// (Same values as CHECK_URL / CHECK_KEY in index.html. Empty = no check.)
+const String kCodeCheckUrl = 'https://zwixxyaodkgzhrhfoyfy.supabase.co/rest/v1/rpc/code_ok';
+const String kCodeCheckKey = 'sb_publishable_CLst5OfH2RxxJNueFUwhrA_8gXAoxhK';
