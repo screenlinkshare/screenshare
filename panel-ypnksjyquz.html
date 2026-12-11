@@ -69,6 +69,9 @@
   .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transform-origin: 0 0; }
   .stage.can-zoom { cursor: zoom-in; } .stage.zoomed { cursor: grab; } .stage.drag { cursor: grabbing; } .stage.lens-on { cursor: crosshair; }
   .lens { position: absolute; width: 220px; height: 220px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.55); pointer-events: none; display: none; background: #000; }
+  .stage.ptr-on { cursor: crosshair; }
+  .mark { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid #ef4444; border-radius: 50%; pointer-events: none; animation: markpulse 1s ease-out 4; }
+  @keyframes markpulse { 0% { transform: scale(.35); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
   .zoom { display: flex; gap: 4px; align-items: center; }
   .zoom span { min-width: 48px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .on-btn { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }
@@ -191,6 +194,7 @@
           <button class="secondary sm" id="zoomIn" title="Zoom in (or mouse wheel)">+</button>
           <button class="secondary sm" id="zoomReset" title="Fit to screen">Fit</button>
           <button class="secondary sm" id="lensBtn" title="Round magnifier under the mouse">Magnifier</button>
+          <button class="secondary sm" id="ptrBtn" title="Show the client where to click: move = arrow, click = mark">Pointer</button>
         </div>
         <button class="secondary sm" id="soundBtn" hidden>Unmute</button>
         <button class="secondary sm" id="fsBtn">Full screen</button>
@@ -643,7 +647,7 @@
     const video = $('remote');
     $('zoomBox').hidden = !(s && s.stream);
     if (s && s.stream) {
-      if (video.srcObject !== s.stream) { video.srcObject = s.stream; video.play().catch(() => {}); resetZoom(); }
+      if (video.srcObject !== s.stream) { if (ptrOn) setPtr(false); video.srcObject = s.stream; video.play().catch(() => {}); resetZoom(); }
       if (s.ice === 'failed' || s.ice === 'disconnected') {
         $('overlay').hidden = false;
         $('overlay').innerHTML = '<div><div style="font-size:16px;color:#fff;font-weight:600">The video cannot get through</div>' +
@@ -661,6 +665,7 @@
     } else {
       if (video.srcObject) resetZoom();
       setLens(false);
+      if (ptrOn) setPtr(false);
       video.srcObject = null;
       $('overlay').innerHTML = HOWTO;
       $('overlay').hidden = false;
@@ -768,11 +773,12 @@
     zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
   stageEl.addEventListener('dblclick', (e) => {
-    if (!hasVideo()) return;
+    if (!hasVideo() || ptrOn) return;
     const r = stageEl.getBoundingClientRect();
     if (Z.k > 1) resetZoom(); else zoomAt(2.5, e.clientX - r.left, e.clientY - r.top);
   });
   stageEl.addEventListener('pointerdown', (e) => {
+    if (ptrOn) { downAt = { x: e.clientX, y: e.clientY }; return; }
     if (!hasVideo() || Z.k === 1) return;
     dragFrom = { x: e.clientX - Z.x, y: e.clientY - Z.y };
     stageEl.classList.add('drag');
@@ -781,15 +787,59 @@
   stageEl.addEventListener('pointermove', (e) => {
     const r = stageEl.getBoundingClientRect();
     lensPos = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (ptrOn && performance.now() - lastPtr > 60) {
+      lastPtr = performance.now();
+      const p = toVideo(lensPos);
+      sendPtr(p ? { t: 'ptr', x: p.x, y: p.y } : { t: 'ptr', hide: 1 });
+    }
     if (dragFrom) { Z.x = e.clientX - dragFrom.x; Z.y = e.clientY - dragFrom.y; clampZoom(); applyZoom(); }
   });
   const endDrag = () => { dragFrom = null; stageEl.classList.remove('drag'); };
-  stageEl.addEventListener('pointerup', endDrag);
+  stageEl.addEventListener('pointerup', (e) => {
+    if (ptrOn && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) {
+      const p = toVideo(lensPos);
+      if (p) { sendPtr({ t: 'mark', x: p.x, y: p.y }); showMark(lensPos); }
+    }
+    downAt = null;
+    endDrag();
+  });
   stageEl.addEventListener('pointercancel', endDrag);
-  stageEl.addEventListener('pointerleave', () => { lensPos = null; });
+  stageEl.addEventListener('pointerleave', () => { lensPos = null; if (ptrOn) sendPtr({ t: 'ptr', hide: 1 }); });
+
+  // ---------- POINTER: show the client where to click ----------
+  let ptrOn = false, lastPtr = 0, downAt = null;
+  function toVideo(pos) {
+    const v = $('remote');
+    if (!pos || !v.videoWidth) return null;
+    const r = stageEl.getBoundingClientRect();
+    const ex = (pos.x - Z.x) / Z.k, ey = (pos.y - Z.y) / Z.k;
+    const fit = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
+    const ox = (r.width - v.videoWidth * fit) / 2, oy = (r.height - v.videoHeight * fit) / 2;
+    const u = (ex - ox) / (v.videoWidth * fit), w = (ey - oy) / (v.videoHeight * fit);
+    return (u < 0 || w < 0 || u > 1 || w > 1) ? null : { x: Math.round(u * 10000) / 10000, y: Math.round(w * 10000) / 10000 };
+  }
+  function ptrTarget() { const s = selected && sessions.get(selected); return s && s.conn && s.approved && s.stream ? s : null; }
+  function sendPtr(msg) { const s = ptrTarget(); if (s) { try { s.conn.send(msg); } catch {} } }
+  function showMark(pos) {
+    const m = document.createElement('div');
+    m.className = 'mark';
+    m.style.left = pos.x + 'px'; m.style.top = pos.y + 'px';
+    stageEl.appendChild(m);
+    setTimeout(() => m.remove(), 4000);
+  }
+  function setPtr(on) {
+    const was = ptrOn;
+    ptrOn = !!on && hasVideo();
+    $('ptrBtn').classList.toggle('on-btn', ptrOn);
+    stageEl.classList.toggle('ptr-on', ptrOn);
+    if (was && !ptrOn) sendPtr({ t: 'ptr', hide: 1 });
+    if (ptrOn && !was) { if (lensOn) setLens(false); toast('Pointer on: move the mouse to show, click to mark the spot'); }
+  }
+  $('ptrBtn').onclick = () => setPtr(!ptrOn);
 
   function setLens(on) {
     lensOn = on && hasVideo();
+    if (lensOn && ptrOn) setPtr(false);
     $('lensBtn').classList.toggle('on-btn', lensOn);
     stageEl.classList.toggle('lens-on', lensOn);
     $('lens').style.display = 'none';
@@ -938,7 +988,13 @@
   async function upload(rec) {
     if (!SB || !ME) { writeOutbox(readOutbox().concat([rec])); return; }
     const { error } = await SB.from('session_log').insert(recToRow(rec));
-    if (error) { writeOutbox(readOutbox().concat([rec])); toast('Session saved offline — will upload later'); }
+    if (error) {
+      writeOutbox(readOutbox().concat([rec]));
+      toast('Not saved to the team history yet (' + (error.message || 'network') + '). Will retry automatically.');
+      console.warn('ScreenLink: history upload failed', error);
+    } else {
+      toast('Session saved to history: ' + (rec.client || 'client') + ' · ' + dur(rec.durationMs));
+    }
   }
   async function flushOutbox() {
     const box = readOutbox().filter((r) => !r.agentId || (ME && r.agentId === ME.id));
