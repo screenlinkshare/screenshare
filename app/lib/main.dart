@@ -1,5 +1,6 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:convert';
+import 'dart:io' show Platform, HttpClient, ContentType;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -139,6 +140,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _stage = Stage.connecting;
     });
 
+    // Only codes created in the real admin panel are accepted.
+    try {
+      if (!await _codeOk(code)) {
+        _fail('This code is not active. Check the code or ask your support agent for a new one.');
+        return;
+      }
+    } catch (_) {
+      _fail('Could not check the code. Check your internet connection and try again.');
+      return;
+    }
+    if (!mounted || _stage != Stage.connecting) return;
+
     final adminId = '$kPrefix-$code';
     final sig = Signaling('$kPrefix-app-${randomToken(20)}');
     _sig = sig;
@@ -198,6 +211,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await link.openData({'name': _name.text.trim()});
     } catch (_) {
       _fail('Could not connect. Please try again.');
+    }
+  }
+
+  Future<bool> _codeOk(String code) async {
+    if (kCodeCheckUrl.isEmpty) return true;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await client.postUrl(Uri.parse(kCodeCheckUrl)).timeout(const Duration(seconds: 10));
+      req.headers.set('apikey', kCodeCheckKey);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({'c': code}));
+      final res = await req.close().timeout(const Duration(seconds: 10));
+      final body = await res.transform(utf8.decoder).join();
+      if (res.statusCode == 404) return true; // security not installed on the server yet
+      if (res.statusCode != 200) throw Exception('check ${res.statusCode}');
+      return body.trim() == 'true';
+    } finally {
+      client.close(force: true);
     }
   }
 
