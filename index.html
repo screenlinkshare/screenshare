@@ -58,6 +58,7 @@
   .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
   .msg.them { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .msg small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
+  .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
   #phoneQrImg svg { width: 100%; height: auto; display: block; }
   .sec { font-size: 14px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); }
   .sec b { font-size: 26px; letter-spacing: .1em; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -239,9 +240,12 @@
   // ---------- chat with the agent ----------
   const chat = [];
   const escHtml = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  // Only http(s) addresses become links; everything else stays plain text
+  const linkify = (t) => escHtml(t).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,
+    (u) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer nofollow">' + u + '</a>');
   function drawChat() {
     if (!chat.length) return;
-    $('msgs').innerHTML = chat.map((m) => '<div class="msg ' + (m.me ? 'me' : 'them') + '">' + escHtml(m.text) +
+    $('msgs').innerHTML = chat.map((m) => '<div class="msg ' + (m.me ? 'me' : 'them') + '">' + linkify(m.text) +
       '<small>' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</small></div>').join('');
     $('msgs').scrollTop = $('msgs').scrollHeight;
   }
