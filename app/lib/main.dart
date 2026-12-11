@@ -49,6 +49,13 @@ class _CodeFormatter extends TextInputFormatter {
   }
 }
 
+class _Msg {
+  _Msg(this.me, this.text) : ts = DateTime.now();
+  final bool me;
+  final String text;
+  final DateTime ts;
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -59,6 +66,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final _code = TextEditingController();
   final _name = TextEditingController();
+  final _chatCtrl = TextEditingController();
+  final List<_Msg> _chat = [];
 
   Stage _stage = Stage.enter;
   String _error = '';
@@ -157,6 +166,13 @@ class _HomePageState extends State<HomePage> {
   void _onData(Map<String, dynamic> d) {
     if (!mounted) return;
     switch (d['t']) {
+      case 'chat':
+        final text = d['text'];
+        if (text is String && text.trim().isNotEmpty) {
+          setState(() => _chat.add(_Msg(false, text.length > 1000 ? text.substring(0, 1000) : text)));
+          HapticFeedback.mediumImpact();
+        }
+        break;
       case 'welcome':
         setState(() {
           _agent = (d['agent'] as String?)?.trim().isNotEmpty == true ? d['agent'] as String : 'Support';
@@ -179,6 +195,73 @@ class _HomePageState extends State<HomePage> {
         _finish('Session ended', 'The support agent ended the session. Thank you!');
         break;
     }
+  }
+
+  void _sendChat() {
+    final text = _chatCtrl.text.trim();
+    if (text.isEmpty || _link == null) return;
+    _link!.send({'t': 'chat', 'text': text});
+    setState(() {
+      _chat.add(_Msg(true, text));
+      _chatCtrl.clear();
+    });
+  }
+
+  Widget _chatBox(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    String hhmm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    return Card(
+      margin: const EdgeInsets.only(top: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('Chat with $_agent', style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240),
+            child: _chat.isEmpty
+                ? Text('Messages from the support agent appear here.', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    reverse: true,
+                    itemCount: _chat.length,
+                    itemBuilder: (context, i) {
+                      final msg = _chat[_chat.length - 1 - i];
+                      return Align(
+                        alignment: msg.me ? Alignment.centerRight : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(vertical: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          constraints: const BoxConstraints(maxWidth: 280),
+                          decoration: BoxDecoration(
+                            color: msg.me ? cs.primary : cs.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            SelectableText(msg.text, style: TextStyle(color: msg.me ? cs.onPrimary : cs.onSurface)),
+                            Text(hhmm(msg.ts), style: TextStyle(fontSize: 10, color: (msg.me ? cs.onPrimary : cs.onSurface).withValues(alpha: 0.7))),
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _chatCtrl,
+                maxLength: 1000,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => _sendChat(),
+                decoration: const InputDecoration(hintText: 'Type a message…', counterText: '', isDense: true, border: OutlineInputBorder()),
+              ),
+            ),
+            IconButton.filled(onPressed: _sendChat, icon: const Icon(Icons.send)),
+          ]),
+        ]),
+      ),
+    );
   }
 
   // ------------------------------------------------------------------ share
@@ -287,6 +370,7 @@ class _HomePageState extends State<HomePage> {
     _sig = null;
     _secCode = '';
     _requested = false;
+    _chat.clear();
   }
 
   // --------------------------------------------------------------------- UI
@@ -400,6 +484,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 16),
             Text('Security code: $_secCode', style: muted.copyWith(fontFamily: 'monospace'), textAlign: TextAlign.center),
           ],
+          _chatBox(context),
         ]);
 
       case Stage.sharing:
@@ -426,6 +511,7 @@ class _HomePageState extends State<HomePage> {
             child: const Padding(padding: EdgeInsets.all(12), child: Text('Stop sharing')),
           ),
           if (_note.isNotEmpty) ...[const SizedBox(height: 12), Text(_note, style: muted, textAlign: TextAlign.center)],
+          _chatBox(context),
         ]);
 
       case Stage.ended:
