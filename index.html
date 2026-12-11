@@ -53,6 +53,11 @@
   .pulse-btn { animation: glow 1.2s infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
   .stack { display: flex; flex-direction: column; gap: 10px; }
+  .msgs { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .msg { max-width: 85%; padding: 8px 11px; border-radius: 12px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.them { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .msg small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
   #phoneQrImg svg { width: 100%; height: auto; display: block; }
   .sec { font-size: 14px; padding: 12px; border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); }
   .sec b { font-size: 26px; letter-spacing: .1em; color: var(--ink); font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -159,6 +164,16 @@
     <div id="shareNote" class="msg"></div>
   </section>
 
+  <!-- Chat with the agent (visible while connected) -->
+  <section id="chatBox" class="card" hidden style="margin-top:16px;padding:18px">
+    <div style="font-weight:600;margin-bottom:8px">Chat with <span id="chatAgent">support</span></div>
+    <div id="msgs" class="msgs"><div class="note" style="margin:0">Messages from the support agent appear here.</div></div>
+    <form id="chatForm" style="display:flex;gap:8px;margin-top:10px">
+      <input id="chatInput" maxlength="1000" placeholder="Type a message…" autocomplete="off">
+      <button class="primary" style="padding:12px 16px">Send</button>
+    </form>
+  </section>
+
   <!-- End -->
   <section id="ended" class="card center" hidden>
     <h2 id="endTitle">Session ended</h2>
@@ -216,7 +231,28 @@
 
   const $ = (id) => document.getElementById(id);
   const screens = ['enter', 'waiting', 'connected', 'sharing', 'ended'];
-  const show = (id) => screens.forEach((s) => ($(s).hidden = s !== id));
+  const show = (id) => {
+    screens.forEach((s) => ($(s).hidden = s !== id));
+    $('chatBox').hidden = !(id === 'connected' || id === 'sharing');
+  };
+
+  // ---------- chat with the agent ----------
+  const chat = [];
+  const escHtml = (t) => String(t).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  function drawChat() {
+    if (!chat.length) return;
+    $('msgs').innerHTML = chat.map((m) => '<div class="msg ' + (m.me ? 'me' : 'them') + '">' + escHtml(m.text) +
+      '<small>' + new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</small></div>').join('');
+    $('msgs').scrollTop = $('msgs').scrollHeight;
+  }
+  let titleBlink = 0;
+  function blinkTitle() {
+    if (!document.hidden || titleBlink) return;
+    const orig = document.title; let on = false;
+    titleBlink = setInterval(() => { document.title = (on = !on) ? '● New message from support' : orig; }, 1000);
+    const stop = () => { if (!document.hidden) { clearInterval(titleBlink); titleBlink = 0; document.title = orig; document.removeEventListener('visibilitychange', stop); } };
+    document.addEventListener('visibilitychange', stop);
+  }
   // Phones and tablets expose the API but always refuse, so detect them separately
   const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) ||
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
@@ -354,9 +390,14 @@
 
   function onData(d) {
     if (!d || typeof d !== 'object') return;
+    if (d.t === 'chat' && typeof d.text === 'string' && d.text.trim()) {
+      chat.push({ me: false, text: d.text.slice(0, 1000), ts: Date.now() });
+      drawChat(); beep(); blinkTitle();
+    }
     if (d.t === 'welcome') {
       agent = d.agent || 'Support';
       $('agentLine').textContent = 'Connected to ' + agent;
+      $('chatAgent').textContent = agent;
       $('agentName2').textContent = agent;
       setupPhoneOptions(d.meet, d.wa);
       if (!$('waiting').hidden) show('connected'); // allowed by the agent
@@ -448,6 +489,16 @@
     try { conn && conn.close(); } catch {}
     finish('Disconnected', 'You left the session. You can close this tab.');
   };
+
+  $('chatForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $('chatInput').value.trim();
+    if (!text || !conn || !conn.open) return;
+    try { conn.send({ t: 'chat', text }); } catch { return; }
+    chat.push({ me: true, text, ts: Date.now() });
+    $('chatInput').value = '';
+    drawChat();
+  });
 
   window.addEventListener('beforeunload', (e) => {
     if (stream) { e.preventDefault(); e.returnValue = ''; return; } // "Leave site?" while sharing
