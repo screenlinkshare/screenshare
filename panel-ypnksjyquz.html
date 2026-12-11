@@ -130,6 +130,7 @@
   .toast.show { opacity: 1; }
   @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
   [hidden] { display: none !important; }
+  #agentName:placeholder-shown { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.25); }
 </style>
 </head>
 <body>
@@ -148,7 +149,7 @@
 <header>
   <img src="favicon.svg" alt="" width="28" height="28" style="border-radius:7px;display:block">
   <b>ScreenLink</b><span class="tag">Admin panel</span>
-  <div class="me"><span class="who" id="whoAmI"></span><span>Name for clients</span><input id="agentName" maxlength="40" placeholder="Support">
+  <div class="me"><span class="who" id="whoAmI"></span><span>Your name</span><input id="agentName" maxlength="40" placeholder="Type your name" title="Shown to the client and saved in history. Each person on a shared account types their own name.">
     <button class="secondary sm" id="lockBtn" title="Sign out of the admin panel">Sign out</button></div>
 </header>
 
@@ -962,7 +963,7 @@
       toScreenMs: L.firstShareAt ? Math.max(0, L.firstShareAt - L.connectedAt) : null,
       approved: !!L.approvedAt, shared: !!L.firstShareAt, chat: L.chat,
       outcome: L.outcome || (L.firstShareAt ? 'Completed' : (L.approvedAt ? fallback : 'Left before allowed')),
-      agentId: ME && ME.id, agent: (ME && (ME.name || ME.email)) || ''
+      agentId: ME && ME.id, agent: $('agentName').value.trim() || (ME && (ME.name || ME.email)) || ''
     };
     HIST.unshift(rec);
     upload(rec);
@@ -1027,9 +1028,14 @@
       sel.innerHTML = '<option value="">All agents</option>' + TEAM.map((p) => '<option value="' + p.id + '">' + esc(p.name || p.email) + (p.active ? '' : ' (off)') + '</option>').join('');
       sel.value = TEAM.some((p) => p.id === cur) ? cur : '';
     });
-    document.querySelectorAll('.ownerCol').forEach((el) => (el.hidden = !owner));
+    document.querySelectorAll('.ownerCol').forEach((el) => (el.hidden = false)); // everyone sees who handled each session
   }
-  const agentLabel = (r) => { const p = TEAM.find((x) => x.id === r.agentId); return p ? (p.name || p.email) : (r.agent || '—'); };
+  const accountName = (id) => { const p = TEAM.find((x) => x.id === id) || (ME && ME.id === id ? ME : null); return p ? (p.name || p.email) : ''; };
+  const agentLabel = (r) => {
+    const acc = accountName(r.agentId), person = (r.agent || '').trim();
+    if (!acc) return person || '—';
+    return person && person !== acc ? acc + ' · ' + person : acc;
+  };
 
   const dur = (ms) => {
     if (ms == null) return '—';
@@ -1051,7 +1057,7 @@
     const rows = historyRows();
     $('histClear').hidden = !owner;
     $('histBody').innerHTML = rows.length ? rows.map((r) =>
-      '<tr><td>' + fmtDate(r.start) + '</td>' + (owner ? '<td>' + esc(agentLabel(r)) + '</td>' : '') +
+      '<tr><td>' + fmtDate(r.start) + '</td>' + '<td>' + esc(agentLabel(r)) + '</td>' +
       '<td>' + esc(r.client || '—') + '</td><td style="font-family:ui-monospace,monospace">' + pretty(r.code) + '</td>' +
       '<td>' + esc(r.device) + '</td><td>' + dur(r.durationMs) + '</td><td>' + (r.shared ? dur(r.sharedMs) : '—') + '</td>' +
       '<td>' + dur(r.toScreenMs) + '</td><td>' + r.chat + '</td>' +
@@ -1105,19 +1111,24 @@
     $('statCards').innerHTML = cards.map((c) => '<div class="stat"><div class="v">' + c[0] + '</div><div class="l">' + c[1] + '</div></div>').join('');
 
     // per agent (owner)
-    $('byAgentPanel').hidden = !isOwner() || !!ag;
-    if (isOwner() && !ag) {
-      const ids = [...new Set(TEAM.map((p) => p.id).concat(inP.map((r) => r.agentId)))];
-      const rows = ids.map((id) => {
-        const mine = inP.filter((r) => r.agentId === id), ap = mine.filter((r) => r.approved), sh = mine.filter((r) => r.shared);
-        const last = all.filter((r) => r.agentId === id).reduce((m, r) => Math.max(m, r.start), 0);
+    // one row per person: account + the name typed in "Your name" (many people can share one account)
+    const keyOf = (r) => r.agentId + '|' + agentLabel(r);
+    const keys = [...new Set((isOwner() && !ag ? TEAM.map((p) => p.id + '|' + (p.name || p.email)) : []).concat(inP.map(keyOf)))];
+    $('byAgentPanel').hidden = !keys.length || (!isOwner() && keys.length < 2);
+    if (keys.length) {
+      const rows = keys.map((k) => {
+        const id = k.split('|')[0], label = k.slice(id.length + 1);
+        const mine = inP.filter((r) => keyOf(r) === k), ap = mine.filter((r) => r.approved), sh = mine.filter((r) => r.shared);
+        const last = all.filter((r) => keyOf(r) === k).reduce((m, r) => Math.max(m, r.start), 0);
         const p = TEAM.find((x) => x.id === id);
-        return { name: p ? (p.name || p.email) : (mine[0] && mine[0].agent) || '—', off: p && !p.active, owner: p && p.role === 'owner',
+        const isAcc = p && label === (p.name || p.email);
+        return { id, name: label || '—', off: isAcc && !p.active, owner: isAcc && p.role === 'owner',
                  n: mine.length, sh: sh.length, rate: pct(sh.length, ap.length), avg: dur(avg(ap, (r) => r.durationMs)),
                  screen: dur(sh.reduce((a, r) => a + (r.sharedMs || 0), 0)), toScreen: dur(avg(sh.filter((r) => r.toScreenMs != null), (r) => r.toScreenMs)),
                  bad: mine.filter((r) => badResult(r.outcome)).length, last };
-      }).sort((a, b) => b.n - a.n);
-      $('byAgent').innerHTML = '<thead><tr><th>Agent</th><th>Sessions</th><th>Screens shared</th><th>Share rate</th><th>Avg session</th><th>Total screen time</th><th>Avg time to screen</th><th>Rejected</th><th>Last session</th></tr></thead><tbody>' +
+      }).filter((r, i, arr) => r.n || !arr.some((o) => o !== r && o.id === r.id && o.n)) // hide an empty account row when its people have sessions
+        .sort((a, b) => b.n - a.n);
+      $('byAgent').innerHTML = '<thead><tr><th>Agent / person</th><th>Sessions</th><th>Screens shared</th><th>Share rate</th><th>Avg session</th><th>Total screen time</th><th>Avg time to screen</th><th>Rejected</th><th>Last session</th></tr></thead><tbody>' +
         (rows.length ? rows.map((r) => '<tr><td>' + esc(r.name) + (r.owner ? '<span class="tag owner">owner</span>' : '') + (r.off ? '<span class="tag off">off</span>' : '') + '</td><td>' + r.n + '</td><td>' + r.sh + '</td><td>' + r.rate +
           '</td><td>' + r.avg + '</td><td>' + r.screen + '</td><td>' + r.toScreen + '</td><td>' + r.bad + '</td><td>' + (r.last ? fmtDate(r.last) : '—') + '</td></tr>').join('')
           : '<tr><td colspan="9" class="hint">No data yet.</td></tr>') + '</tbody>';
@@ -1165,17 +1176,23 @@
       TEAM.map((p) => '<tr><td>' + esc(p.name || '—') + '</td><td>' + esc(p.email || '') + '</td><td>' + (p.role === 'owner' ? '<span class="tag owner">owner</span>' : 'agent') + '</td>' +
         '<td>' + count(p.id) + '</td><td>' + (p.active ? '<span class="res-ok">active</span>' : '<span class="res-bad">turned off</span>') + '</td><td class="row">' +
         '<button class="secondary sm" data-rename="' + p.id + '">Rename</button>' +
-        (p.id === ME.id ? '' : '<button class="' + (p.active ? 'danger' : 'primary') + ' sm" data-toggle="' + p.id + '">' + (p.active ? 'Turn off' : 'Turn on') + '</button>') +
+        (p.id === ME.id ? '' : '<button class="secondary sm" data-role="' + p.id + '">' + (p.role === 'owner' ? 'Make agent' : 'Make admin') + '</button>' +
+          '<button class="' + (p.active ? 'danger' : 'primary') + ' sm" data-toggle="' + p.id + '">' + (p.active ? 'Turn off' : 'Turn on') + '</button>') +
         '</td></tr>').join('') + '</tbody>';
   }
   $('teamTable').addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-toggle],[data-rename]');
+    const t = e.target.closest('[data-toggle],[data-rename],[data-role]');
     if (!t || !isOwner()) return;
-    const id = t.dataset.toggle || t.dataset.rename;
+    const id = t.dataset.toggle || t.dataset.rename || t.dataset.role;
     const p = TEAM.find((x) => x.id === id);
     if (!p) return;
     let patch;
-    if (t.dataset.toggle) {
+    if (t.dataset.role) {
+      const up = p.role !== 'owner';
+      if (!confirm(up ? 'Make ' + (p.name || p.email) + ' an admin? They will see ALL sessions and statistics and can manage the team.'
+                      : 'Make ' + (p.name || p.email) + ' a normal agent again?')) return;
+      patch = { role: up ? 'owner' : 'agent' };
+    } else if (t.dataset.toggle) {
       if (p.active && !confirm('Turn off ' + (p.name || p.email) + '? They will not be able to use the panel.')) return;
       patch = { active: !p.active };
     } else {
@@ -1216,7 +1233,7 @@
     ME = data;
     $('whoAmI').innerHTML = '<b>' + esc(ME.name || ME.email) + '</b>' + (isOwner() ? '<span class="tag owner">owner</span>' : '');
     $('teamTab').hidden = !isOwner();
-    if (!$('agentName').value) $('agentName').value = ME.name || '';
+    $('agentName').placeholder = 'Your name (e.g. Anna)';
     $('gate').hidden = true;
     flushOutbox();
     refreshHistory();
