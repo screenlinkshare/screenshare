@@ -131,6 +131,7 @@
   @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
   [hidden] { display: none !important; }
   #agentName:placeholder-shown { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.25); }
+  .agent-tag { display: inline-block; background: #2563eb; color: #fff; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; margin-bottom: 4px; }
 </style>
 </head>
 <body>
@@ -157,9 +158,13 @@
   <aside>
     <div class="card">
       <h3>New client session</h3>
-      <form id="newForm" class="row" style="flex-wrap:nowrap">
-        <input id="newLabel" maxlength="40" placeholder="Client name or note (optional)">
-        <button class="primary" type="submit">Create code</button>
+      <form id="newForm">
+        <label for="newAgent" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Agent name (who handles this client)</label>
+        <input id="newAgent" maxlength="40" placeholder="e.g. Ivan" style="width:100%;margin-bottom:8px">
+        <div class="row" style="flex-wrap:nowrap">
+          <input id="newLabel" maxlength="40" placeholder="Client name or note (optional)">
+          <button class="primary" type="submit">Create code</button>
+        </div>
       </form>
       <div class="hint">Each client gets their own code. Send them the link — the code is already filled in.</div>
     </div>
@@ -174,6 +179,7 @@
     </details>
     <div class="row" style="justify-content:space-between;margin-top:8px"><h3 style="margin:0">Sessions</h3>
       <button class="ghost sm" id="wipeBtn" title="Close all codes and remove all data saved in this browser">Close all &amp; wipe data</button></div>
+    <select id="agentShow" hidden style="width:100%;margin:6px 0 2px"></select>
     <div id="list"></div>
   </aside>
 
@@ -352,7 +358,7 @@
   function save() {
     try {
       localStorage.setItem('sl-sessions', JSON.stringify(
-        [...sessions.values()].map((s) => ({ code: s.code, label: s.label, created: s.created }))
+        [...sessions.values()].map((s) => ({ code: s.code, label: s.label, created: s.created, agent: s.agent || '' }))
       ));
     } catch {}
   }
@@ -362,17 +368,19 @@
     try { $(id).value = localStorage.getItem('sl-' + id) || ''; } catch {}
     $(id).addEventListener('change', () => {
       try { localStorage.setItem('sl-' + id, $(id).value.trim()); } catch {}
-      sessions.forEach((s) => { if (s.conn && s.conn.open && s.approved) s.conn.send(welcomeMsg()); });
+      sessions.forEach((s) => { if (s.conn && s.conn.open && s.approved) s.conn.send(welcomeMsg(s)); });
     });
   });
   if (!$('meetLink').value && !$('waNumber').value) $('phoneCard').open = true;
-  const welcomeMsg = () => ({
+  const welcomeMsg = (s) => ({
     t: 'welcome',
-    agent: agentName(),
+    agent: (s && s.agent) || agentName(),
     meet: $('meetLink').value.trim(),
     wa: $('waNumber').value.replace(/[^0-9]/g, '')
   });
   try { $('agentName').value = localStorage.getItem('sl-agent-name') || ''; } catch {}
+  try { $('newAgent').value = localStorage.getItem('sl-new-agent') || localStorage.getItem('sl-agent-name') || ''; } catch {}
+  $('agentShow').addEventListener('change', () => render());
   $('agentName').addEventListener('change', () => {
     try { localStorage.setItem('sl-agent-name', $('agentName').value.trim()); } catch {}
   });
@@ -426,9 +434,9 @@
   }
 
   // ---------- sessions ----------
-  function createSession(label, code, created) {
+  function createSession(label, code, created, agent) {
     const s = {
-      code: code || newCode(), label: label || '', created: created || Date.now(),
+      code: code || newCode(), label: label || '', created: created || Date.now(), agent: agent || '',
       state: 'offline', peer: null, conn: null, call: null, stream: null, clientName: '', deleted: false
     };
     sessions.set(s.code, s);
@@ -459,7 +467,7 @@
         s.state = 'pending';
         render();
         beep(660);
-        toast((s.clientName || s.label || 'A client') + ' wants to connect (code ' + pretty(s.code) + ')');
+        toast((s.clientName || s.label || 'A client') + ' wants to connect' + (s.agent ? ' to ' + s.agent : '') + ' (code ' + pretty(s.code) + ')');
         securityCode(conn.peerConnection).then((c) => { if (s.conn === conn) { s.secCode = c; render(); } });
         // Not allowed within 3 minutes → reject automatically
         setTimeout(() => { if (s.conn === conn && !s.approved) rejectClient(s, 'timeout'); }, 180e3);
@@ -514,7 +522,7 @@
         if (!cur || !cur.stream) selected = s.code; // show it right away if nothing else is on screen
         render();
         beep(880);
-        toast((s.clientName || s.label || 'Client') + ' is sharing the screen');
+        toast((s.clientName || s.label || 'Client') + ' is sharing the screen' + (s.agent ? ' with ' + s.agent : ''));
       });
       call.on('close', () => {
         if (s.call !== call) return;
@@ -542,7 +550,7 @@
     s.approved = true;
     s.state = 'connected';
     if (s.log) s.log.approvedAt = Date.now();
-    s.conn.send(welcomeMsg());
+    s.conn.send(welcomeMsg(s));
     render();
   }
   function rejectClient(s, why) {
@@ -602,7 +610,15 @@
   // ---------- rendering ----------
   function render() {
     const list = $('list');
-    const items = [...sessions.values()].sort((a, b) => b.created - a.created);
+    const all = [...sessions.values()].sort((a, b) => b.created - a.created);
+    const agents = [...new Set(all.map((s) => s.agent).filter(Boolean))].sort();
+    const show = $('agentShow');
+    if (show.value && !agents.includes(show.value)) show.value = '';
+    const cur = show.value;
+    show.hidden = agents.length < 2;
+    show.innerHTML = '<option value="">All agents (' + all.length + ')</option>' + agents.map((a) =>
+      '<option value="' + esc(a) + '"' + (a === cur ? ' selected' : '') + '>' + esc(a) + ' (' + all.filter((s) => s.agent === a).length + ')</option>').join('');
+    const items = cur ? all.filter((s) => s.agent === cur) : all;
     if (!items.length) {
       list.innerHTML = '<div class="empty">No sessions yet.<br>Create a code for your first client.</div>';
     } else {
@@ -617,7 +633,7 @@
         if (s.state === 'sharing' && s.ice === 'failed') status = 'Video blocked by network';
         else if (s.state === 'sharing' && !iceOk(s)) status = 'Connecting video: ' + esc(who);
         return '<div class="card session' + (selected === s.code ? ' selected' : '') + '">' +
-          '<div class="top"><div><div class="label">' + esc(s.label || 'Client session') + (s.unread ? '<span class="badge">' + s.unread + '</span>' : '') + '</div>' +
+          '<div class="top"><div>' + (s.agent ? '<div class="agent-tag" title="Agent who handles this client">Agent: ' + esc(s.agent) + '</div>' : '') + '<div class="label">' + esc(s.label || 'Client session') + (s.unread ? '<span class="badge">' + s.unread + '</span>' : '') + '</div>' +
           '<div class="code">' + pretty(s.code) + '</div>' +
           '<div class="hint" style="margin:-4px 0 6px">' + (s.conn ? 'in use' : expiryText(s)) + ' · one session only</div></div>' +
           '<button class="ghost" title="Delete session" data-act="delete" data-code="' + s.code + '">✕</button></div>' +
@@ -660,7 +676,7 @@
       } else {
         $('overlay').hidden = true;
       }
-      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + ' · code ' + pretty(s.code) +
+      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + (s.agent ? ' · agent ' + s.agent : '') + ' · code ' + pretty(s.code) +
         (SURFACE[s.surface] ? ' · ' + SURFACE[s.surface] : '');
       $('soundBtn').hidden = !s.stream.getAudioTracks().length;
     } else {
@@ -678,7 +694,10 @@
   // ---------- events ----------
   $('newForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const s = createSession($('newLabel').value.trim());
+    const agent = $('newAgent').value.trim();
+    if (!agent) { $('newAgent').focus(); toast('Type the agent name first — so everyone knows who handles this client'); return; }
+    try { localStorage.setItem('sl-new-agent', agent); } catch {}
+    const s = createSession($('newLabel').value.trim(), null, null, agent);
     $('newLabel').value = '';
     save();
     render();
@@ -918,7 +937,7 @@
     $('quick').querySelectorAll('button').forEach((b) => (b.disabled = !can));
     if (!s) { $('chatHead').textContent = 'Chat'; $('msgs').innerHTML = '<div class="hint">Select a connected client to chat.</div>'; lastChatCode = ''; return; }
     s.unread = 0;
-    $('chatHead').textContent = 'Chat with ' + (s.clientName || s.label || 'client') + (can ? '' : ' (not connected)');
+    $('chatHead').textContent = 'Chat with ' + (s.clientName || s.label || 'client') + (s.agent ? ' · agent ' + s.agent : '') + (can ? '' : ' (not connected)');
     const list = s.chat || [];
     if (list.length === lastChatLen && lastChatCode === s.code) return;
     lastChatLen = list.length; lastChatCode = s.code;
@@ -948,7 +967,7 @@
   const OUTBOX = 'sl-outbox';
 
   function startLog(s) {
-    s.log = { code: s.code, label: s.label || '', client: s.clientName || s.label || '', device: 'Unknown',
+    s.log = { agent: s.agent || '', code: s.code, label: s.label || '', client: s.clientName || s.label || '', device: 'Unknown',
               connectedAt: Date.now(), approvedAt: null, firstShareAt: null, shareStart: null, sharedMs: 0, chat: 0, outcome: null };
   }
   function finishLog(s, fallback) {
@@ -963,7 +982,7 @@
       toScreenMs: L.firstShareAt ? Math.max(0, L.firstShareAt - L.connectedAt) : null,
       approved: !!L.approvedAt, shared: !!L.firstShareAt, chat: L.chat,
       outcome: L.outcome || (L.firstShareAt ? 'Completed' : (L.approvedAt ? fallback : 'Left before allowed')),
-      agentId: ME && ME.id, agent: $('agentName').value.trim() || (ME && (ME.name || ME.email)) || ''
+      agentId: ME && ME.id, agent: L.agent || $('agentName').value.trim() || (ME && (ME.name || ME.email)) || ''
     };
     HIST.unshift(rec);
     upload(rec);
@@ -1281,7 +1300,7 @@
     started = true;
     loadSaved()
       .filter((x) => isValidCode(x.code) && x.created + CODE_TTL_HOURS * 3600e3 > Date.now())
-      .forEach((x) => createSession(x.label, x.code, x.created));
+      .forEach((x) => createSession(x.label, x.code, x.created, x.agent));
     save();
     setInterval(() => {
       sessions.forEach((s) => { if (!s.conn && Date.now() > expiresAt(s)) { deleteSession(s); toast('Code ' + pretty(s.code) + ' expired'); } });
