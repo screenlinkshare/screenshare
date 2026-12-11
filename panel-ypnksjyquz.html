@@ -10,1320 +10,188 @@
 <meta name="theme-color" content="#2563EB">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<style>
-  :root {
-    --bg: #f6f7f9; --card: #ffffff; --ink: #14171c; --muted: #5d6573; --line: #e2e5ea;
-    --accent: #2563eb; --danger: #dc2626; --ok: #16a34a; --warn: #d97706;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1115; --card: #171a21; --ink: #eef0f3; --muted: #9aa3b2; --line: #272c36; }
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body { background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); }
-  .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
-  .logo svg { width: 16px; height: 16px; }
-  header b { font-size: 16px; }
-  header .tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; }
-  header .me { margin-left: auto; display: flex; align-items: center; gap: 8px; color: var(--muted); }
-  header .me input { width: 180px; }
-  .layout { flex: 1; display: grid; grid-template-columns: 360px 1fr; min-height: 0; }
-  aside { border-right: 1px solid var(--line); overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-  section.view { padding: 16px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-  input { font: inherit; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); width: 100%; }
-  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  button { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-weight: 600; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  .primary { background: var(--accent); color: #fff; }
-  .secondary { background: transparent; color: var(--ink); border: 1px solid var(--line); }
-  .danger { background: var(--danger); color: #fff; }
-  .ghost { background: transparent; color: var(--muted); padding: 6px 8px; }
-  .ghost:hover { color: var(--danger); }
-  .sm { padding: 6px 10px; font-size: 13px; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .session { cursor: default; transition: border-color .15s; }
-  .session.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .session .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-  .session .label { font-weight: 600; font-size: 15px; word-break: break-word; }
-  .session .code { font-size: 22px; font-weight: 700; letter-spacing: .08em; font-family: ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; margin: 2px 0 6px; }
-  .session .actions { margin-top: 10px; }
-  .session video { width: 100%; border-radius: 8px; background: #000; margin-top: 10px; aspect-ratio: 16/9; object-fit: contain; cursor: pointer; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .s-waiting .dot { background: var(--warn); }
-  .s-pending .dot { background: var(--warn); animation: pulse 1s infinite; }
-  .sec { margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--line); }
-  .sec b { font-size: 16px; letter-spacing: .08em; font-family: ui-monospace, Menlo, Consolas, monospace; }
-  .sec span { color: var(--muted); font-size: 12px; }
-  .s-connected .dot { background: var(--accent); }
-  .s-sharing .dot { background: var(--ok); animation: pulse 1.6s infinite; }
-  .s-taken .dot, .s-offline .dot { background: var(--danger); }
-  @keyframes pulse { 50% { opacity: .3; } }
-  .empty { color: var(--muted); text-align: center; padding: 24px 8px; }
-  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-  .toolbar .title { font-size: 16px; font-weight: 600; }
-  .stage { position: relative; flex: 1; background: #000; border-radius: 12px; overflow: hidden; min-height: 300px; }
-  .stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transform-origin: 0 0; }
-  .stage.can-zoom { cursor: zoom-in; } .stage.zoomed { cursor: grab; } .stage.drag { cursor: grabbing; } .stage.lens-on { cursor: crosshair; }
-  .lens { position: absolute; width: 220px; height: 220px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.55); pointer-events: none; display: none; background: #000; }
-  .stage.ptr-on { cursor: crosshair; }
-  .mark { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border: 3px solid #ef4444; border-radius: 50%; pointer-events: none; animation: markpulse 1s ease-out 4; }
-  @keyframes markpulse { 0% { transform: scale(.35); opacity: 1; } 100% { transform: scale(1.4); opacity: 0; } }
-  .zoom { display: flex; gap: 4px; align-items: center; }
-  .zoom span { min-width: 48px; text-align: center; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .on-btn { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; }
-  .tabs { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
-  .tab { background: transparent; border-radius: 0; border-bottom: 2px solid transparent; padding: 8px 14px; color: var(--muted); }
-  .tab.on { color: var(--ink); border-bottom-color: var(--accent); }
-  .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .live { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; min-height: 0; }
-  @media (max-width: 1100px) { .live { grid-template-columns: 1fr; } }
-  .chat { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; min-height: 320px; overflow: hidden; }
-  .chat-head { padding: 10px 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
-  .msgs { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
-  .msg { max-width: 85%; padding: 7px 10px; border-radius: 12px; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
-  .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
-  .msg.them { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-  .msg small { display: block; font-size: 10px; opacity: .7; margin-top: 2px; }
-  .msg a { color: inherit; text-decoration: underline; word-break: break-all; }
-  .quick { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 10px; border-top: 1px solid var(--line); }
-  .quick button { font-size: 11px; padding: 4px 8px; font-weight: 500; }
-  .chat form { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
-  .badge { background: var(--danger); color: #fff; border-radius: 99px; font-size: 11px; padding: 1px 7px; margin-left: 6px; vertical-align: middle; }
-  .scroll { overflow: auto; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-  table.hist { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .hist th, .hist td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  .hist th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
-  .res-ok { color: var(--ok); } .res-bad { color: var(--danger); }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
-  .stat .v { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; } .stat .l { font-size: 12px; color: var(--muted); }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 12px; }
-  select { font: inherit; font-size: 13px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-  .gate { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: grid; place-items: center; padding: 24px; }
-  .gate .box { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 28px; width: 380px; max-width: 100%; }
-  .gate h2 { margin: 0 0 4px; font-size: 20px; }
-  .gate label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
-  .gate .err { color: var(--danger); font-size: 14px; min-height: 20px; margin-top: 10px; }
-  .who { font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .who b { color: var(--ink); }
-  .tag { font-size: 11px; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line); margin-left: 4px; }
-  .tag.owner { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .tag.off { background: var(--danger); color: #fff; border-color: var(--danger); }
-  table.team td, table.team th { white-space: nowrap; }
-  .devbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--bg); margin: 8px 0; }
-  .overlay { position: absolute; inset: 0; display: grid; place-items: center; color: #cfd5df; text-align: center; padding: 24px; }
-  .overlay ol { text-align: left; margin: 12px auto 0; max-width: 420px; color: #aab2c0; }
-  .spin { width: 28px; height: 28px; border: 3px solid #ffffff33; border-top-color: #fff; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 12px; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .qr-modal { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
-  .qr-box { background: var(--card); border-radius: 14px; padding: 20px; width: 320px; max-width: 100%; }
-  .qr-title { font-weight: 600; font-size: 16px; text-align: center; }
-  .qr-sub { text-align: center; color: var(--muted); font-family: ui-monospace, Menlo, Consolas, monospace; margin: 4px 0 10px; }
-  .qr-img { background: #fff; border-radius: 10px; padding: 10px; margin-bottom: 10px; }
-  .qr-img svg { width: 100%; height: auto; display: block; }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .2s; pointer-events: none; }
-  .toast.show { opacity: 1; }
-  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
-  [hidden] { display: none !important; }
-  #agentName:placeholder-shown { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,.25); }
-  .agent-tag { display: inline-block; background: #2563eb; color: #fff; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; margin-bottom: 4px; }
-</style>
+<style>:root{--bg: #f6f7f9;--card: #ffffff;--ink: #14171c;--muted: #5d6573;--line: #e2e5ea;--accent: #2563eb;--danger: #dc2626;--ok: #16a34a;--warn: #d97706}@media(prefers-color-scheme:dark){:root{--bg: #0f1115;--card: #171a21;--ink: #eef0f3;--muted: #9aa3b2;--line: #272c36}}*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}header{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card)}.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);display:grid;place-items:center}.logo svg{width:16px;height:16px}header b{font-size:16px}header .tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px}header .me{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--muted)}header .me input{width:180px}.layout{flex:1;display:grid;grid-template-columns:360px 1fr;min-height:0}aside{border-right:1px solid var(--line);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}section.view{padding:16px;display:flex;flex-direction:column;min-width:0;min-height:0}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}h3{margin:0 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}input{font:inherit;padding:9px 11px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}input:focus{outline:2px solid var(--accent);outline-offset:-1px}button{font:inherit;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font-weight:600}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--accent);color:#fff}.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}.danger{background:var(--danger);color:#fff}.ghost{background:transparent;color:var(--muted);padding:6px 8px}.ghost:hover{color:var(--danger)}.sm{padding:6px 10px;font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.session{cursor:default;transition:border-color .15s}.session.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}.session .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.session .label{font-weight:600;font-size:15px;word-break:break-word}.session .code{font-size:22px;font-weight:700;letter-spacing:.08em;font-family:ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;margin:2px 0 6px}.session .actions{margin-top:10px}.session video{width:100%;border-radius:8px;background:#000;margin-top:10px;aspect-ratio:16/9;object-fit:contain;cursor:pointer}.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}.s-waiting .dot{background:var(--warn)}.s-pending .dot{background:var(--warn);animation:pulse 1s infinite}.sec{margin-top:10px;font-size:13px;padding:8px 10px;border-radius:8px;border:1px dashed var(--line)}.sec b{font-size:16px;letter-spacing:.08em;font-family:ui-monospace,Menlo,Consolas,monospace}.sec span{color:var(--muted);font-size:12px}.s-connected .dot{background:var(--accent)}.s-sharing .dot{background:var(--ok);animation:pulse 1.6s infinite}.s-taken .dot,.s-offline .dot{background:var(--danger)}@keyframes pulse{50%{opacity:.3}}.empty{color:var(--muted);text-align:center;padding:24px 8px}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.toolbar .title{font-size:16px;font-weight:600}.stage{position:relative;flex:1;background:#000;border-radius:12px;overflow:hidden;min-height:300px}.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;transform-origin:0 0}.stage.can-zoom{cursor:zoom-in}.stage.zoomed{cursor:grab}.stage.drag{cursor:grabbing}.stage.lens-on{cursor:crosshair}.lens{position:absolute;width:220px;height:220px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 24px #0000008c;pointer-events:none;display:none;background:#000}.stage.ptr-on{cursor:crosshair}.mark{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border:3px solid #ef4444;border-radius:50%;pointer-events:none;animation:markpulse 1s ease-out 4}@keyframes markpulse{0%{transform:scale(.35);opacity:1}to{transform:scale(1.4);opacity:0}}.zoom{display:flex;gap:4px;align-items:center}.zoom span{min-width:48px;text-align:center;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.on-btn{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important}.tabs{display:flex;gap:2px;margin-bottom:12px;border-bottom:1px solid var(--line)}.tab{background:transparent;border-radius:0;border-bottom:2px solid transparent;padding:8px 14px;color:var(--muted)}.tab.on{color:var(--ink);border-bottom-color:var(--accent)}.pane{flex:1;display:flex;flex-direction:column;min-height:0}.live{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;min-height:0}@media(max-width:1100px){.live{grid-template-columns:1fr}}.chat{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:320px;overflow:hidden}.chat-head{padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}.msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;min-height:120px}.msg{max-width:85%;padding:7px 10px;border-radius:12px;font-size:13px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}.msg.them{align-self:flex-start;background:var(--bg);border:1px solid var(--line);border-bottom-left-radius:4px}.msg small{display:block;font-size:10px;opacity:.7;margin-top:2px}.msg a{color:inherit;text-decoration:underline;word-break:break-all}.quick{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px;border-top:1px solid var(--line)}.quick button{font-size:11px;padding:4px 8px;font-weight:500}.chat form{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}.badge{background:var(--danger);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:6px;vertical-align:middle}.scroll{overflow:auto;flex:1;min-height:0;border:1px solid var(--line);border-radius:12px;background:var(--card)}table.hist{width:100%;border-collapse:collapse;font-size:13px}.hist th,.hist td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}.hist th{color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card)}.res-ok{color:var(--ok)}.res-bad{color:var(--danger)}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.stat .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.stat .l{font-size:12px;color:var(--muted)}.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:12px}select{font:inherit;font-size:13px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}.gate{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px}.gate .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;width:380px;max-width:100%}.gate h2{margin:0 0 4px;font-size:20px}.gate label{display:block;font-size:13px;font-weight:600;margin:12px 0 6px}.gate .err{color:var(--danger);font-size:14px;min-height:20px;margin-top:10px}.who{font-size:13px;color:var(--muted);white-space:nowrap}.who b{color:var(--ink)}.tag{font-size:11px;border-radius:99px;padding:1px 8px;border:1px solid var(--line);margin-left:4px}.tag.owner{background:var(--accent);color:#fff;border-color:var(--accent)}.tag.off{background:var(--danger);color:#fff;border-color:var(--danger)}table.team td,table.team th{white-space:nowrap}.devbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--bg);margin:8px 0}.overlay{position:absolute;inset:0;display:grid;place-items:center;color:#cfd5df;text-align:center;padding:24px}.overlay ol{text-align:left;margin:12px auto 0;max-width:420px;color:#aab2c0}.spin{width:28px;height:28px;border:3px solid #ffffff33;border-top-color:#fff;border-radius:50%;animation:spin 1s linear infinite;margin:0 auto 12px}@keyframes spin{to{transform:rotate(360deg)}}.hint{font-size:12px;color:var(--muted);margin-top:6px}.qr-modal{position:fixed;inset:0;background:#00000073;display:grid;place-items:center;z-index:50;padding:16px}.qr-box{background:var(--card);border-radius:14px;padding:20px;width:320px;max-width:100%}.qr-title{font-weight:600;font-size:16px;text-align:center}.qr-sub{text-align:center;color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;margin:4px 0 10px}.qr-img{background:#fff;border-radius:10px;padding:10px;margin-bottom:10px}.qr-img svg{width:100%;height:auto;display:block}.toast{position:fixed;bottom:20px;left:50%;transform:translate(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}@media(max-width:860px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}[hidden]{display:none!important}#agentName:placeholder-shown{border-color:#f59e0b;box-shadow:0 0 0 3px #f59e0b40}.agent-tag{display:inline-block;background:#2563eb;color:#fff;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-bottom:4px}.wm{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around}.wm span{color:#fff;opacity:.1;font:600 15px system-ui,sans-serif;transform:rotate(-24deg);white-space:nowrap;padding:34px 26px;user-select:none;text-shadow:0 0 2px #000}.chk{display:flex;gap:10px;align-items:flex-start;margin:8px 0;cursor:pointer}.chk input{margin-top:3px;width:18px;height:18px}.unreg{color:#dc2626;font-size:12px;font-weight:600}</style>
 </head>
 <body>
 <div class="gate" id="gate">
-  <form class="box" id="gateForm">
-    <div class="row" style="margin-bottom:14px"><img src="favicon.svg" alt="" width="32" height="32" style="border-radius:8px"><h2>Sign in</h2></div>
-    <div class="hint" id="gateNote">Use the email and password your manager gave you.</div>
-    <label for="gEmail">Email</label>
-    <input id="gEmail" type="email" autocomplete="username" required>
-    <label for="gPass">Password</label>
-    <input id="gPass" type="password" autocomplete="current-password" required>
-    <button class="primary" id="gBtn" style="width:100%;margin-top:16px;padding:11px">Sign in</button>
-    <div class="err" id="gErr"></div>
-  </form>
+<form class="box" id="gateForm">
+<div class="row" style="margin-bottom:14px"><img src="favicon.svg" alt="" width="32" height="32" style="border-radius:8px"><h2>Sign in</h2></div>
+<div class="hint" id="gateNote">Use the email and password your manager gave you.</div>
+<label for="gEmail">Email</label>
+<input id="gEmail" type="email" autocomplete="username" required>
+<label for="gPass">Password</label>
+<input id="gPass" type="password" autocomplete="current-password" required>
+<button class="primary" id="gBtn" style="width:100%;margin-top:16px;padding:11px">Sign in</button>
+<div class="err" id="gErr"></div>
+</form>
 </div>
 <header>
-  <img src="favicon.svg" alt="" width="28" height="28" style="border-radius:7px;display:block">
-  <b>ScreenLink</b><span class="tag">Admin panel</span>
-  <div class="me"><span class="who" id="whoAmI"></span><span>Your name</span><input id="agentName" maxlength="40" placeholder="Type your name" title="Shown to the client and saved in history. Each person on a shared account types their own name.">
-    <button class="secondary sm" id="lockBtn" title="Sign out of the admin panel">Sign out</button></div>
+<img src="favicon.svg" alt="" width="28" height="28" style="border-radius:7px;display:block">
+<b>ScreenLink</b><span class="tag">Admin panel</span>
+<div class="me"><span class="who" id="whoAmI"></span><span>Your name</span><input id="agentName" maxlength="40" placeholder="Type your name" title="Shown to the client and saved in history. Each person on a shared account types their own name.">
+<button class="secondary sm" id="lockBtn" title="Sign out of the admin panel">Sign out</button></div>
 </header>
-
 <div class="layout">
-  <aside>
-    <div class="card">
-      <h3>New client session</h3>
-      <form id="newForm">
-        <label for="newAgent" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Agent name (who handles this client)</label>
-        <input id="newAgent" maxlength="40" placeholder="e.g. Ivan" style="width:100%;margin-bottom:8px">
-        <div class="row" style="flex-wrap:nowrap">
-          <input id="newLabel" maxlength="40" placeholder="Client name or note (optional)">
-          <button class="primary" type="submit">Create code</button>
-        </div>
-      </form>
-      <div class="hint">Each client gets their own code. Send them the link — the code is already filled in.</div>
-    </div>
-    <details class="card" id="phoneCard">
-      <summary style="cursor:pointer;font-weight:600">Phone clients (Google Meet / WhatsApp)</summary>
-      <div class="hint" style="margin:8px 0 10px">Phones cannot share the screen from a browser. A client on a phone will get buttons to share through these apps instead.</div>
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Your Google Meet link</label>
-      <input id="meetLink" placeholder="https://meet.google.com/abc-defg-hij" style="margin-bottom:10px">
-      <label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Your WhatsApp number (with country code)</label>
-      <input id="waNumber" placeholder="+48 123 456 789">
-      <div class="hint">Saved in this browser. New connections get them automatically.</div>
-    </details>
-    <div class="row" style="justify-content:space-between;margin-top:8px"><h3 style="margin:0">Sessions</h3>
-      <button class="ghost sm" id="wipeBtn" title="Close all codes and remove all data saved in this browser">Close all &amp; wipe data</button></div>
-    <select id="agentShow" hidden style="width:100%;margin:6px 0 2px"></select>
-    <div id="list"></div>
-  </aside>
-
-  <section class="view">
-    <div class="tabs">
-      <button class="tab on" data-tab="live">Live</button>
-      <button class="tab" data-tab="history">History</button>
-      <button class="tab" data-tab="stats">Statistics</button>
-      <button class="tab" data-tab="team" id="teamTab" hidden>Team</button>
-    </div>
-
-    <div class="pane" id="pane-live">
-    <div class="toolbar">
-      <div class="title" id="viewTitle">No screen selected</div>
-      <div class="row">
-        <div class="zoom" id="zoomBox" hidden>
-          <button class="secondary sm" id="zoomOut" title="Zoom out">−</button>
-          <span id="zoomVal">100%</span>
-          <button class="secondary sm" id="zoomIn" title="Zoom in (or mouse wheel)">+</button>
-          <button class="secondary sm" id="zoomReset" title="Fit to screen">Fit</button>
-          <button class="secondary sm" id="lensBtn" title="Round magnifier under the mouse">Magnifier</button>
-          <button class="secondary sm" id="ptrBtn" title="Show the client where to click: move = arrow, click = mark">Pointer</button>
-        </div>
-        <button class="secondary sm" id="soundBtn" hidden>Unmute</button>
-        <button class="secondary sm" id="fsBtn">Full screen</button>
-      </div>
-    </div>
-    <div class="live">
-    <div class="stage" id="stage">
-      <video id="remote" autoplay muted playsinline></video>
-      <canvas id="lens" class="lens" width="440" height="440"></canvas>
-      <div class="overlay" id="overlay">
-        <div>
-          <div style="font-size:16px;color:#fff;font-weight:600">How it works</div>
-          <ol>
-            <li>Click <b>Create code</b> on the left.</li>
-            <li>Send the client the link (or tell them the code).</li>
-            <li>When the client connects, the session turns blue.</li>
-            <li>Click <b>Ask to share</b> — the client presses "Share my screen".</li>
-            <li>Their screen appears here. You can only watch, not control.</li>
-          </ol>
-        </div>
-      </div>
-    </div>
-    <div class="chat" id="chat">
-      <div class="chat-head" id="chatHead">Chat</div>
-      <div class="msgs" id="msgs"><div class="hint">Select a connected client to chat.</div></div>
-      <div class="quick" id="quick"></div>
-      <form id="chatForm"><input id="chatInput" maxlength="1000" placeholder="Type a message…" autocomplete="off" disabled><button class="primary sm" id="chatSend" disabled>Send</button></form>
-    </div>
-    </div>
-    <div class="hint">Keep this tab open — clients can only connect while it is open. Mouse wheel = zoom, drag = move, double-click = zoom in/out.</div>
-    </div>
-
-    <div class="pane" id="pane-history" hidden>
-      <div class="toolbar">
-        <div class="row" style="flex:1">
-          <input id="histSearch" placeholder="Search by client, code or result" style="max-width:300px">
-          <select id="histAgent" class="agentFilter" hidden></select>
-        </div>
-        <div class="row">
-          <button class="secondary sm" id="histExport">Export to Excel (CSV)</button>
-          <button class="ghost sm" id="histClear">Clear history</button>
-        </div>
-      </div>
-      <div class="scroll"><table class="hist">
-        <thead><tr><th>Date</th><th class="ownerCol" hidden>Agent</th><th>Client</th><th>Code</th><th>Device</th><th>Duration</th><th>Screen shared</th><th>Time to screen</th><th>Messages</th><th>Result</th></tr></thead>
-        <tbody id="histBody"></tbody></table></div>
-      <div class="hint" id="histNote">Shared history for your team. Chat texts are not saved — only the number of messages.</div>
-    </div>
-
-    <div class="pane" id="pane-stats" hidden style="overflow:auto">
-      <div class="toolbar"><div class="row"><span class="hint">Period</span>
-        <select id="statPeriod"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
-        <select id="statAgent" class="agentFilter" hidden></select></div>
-        <button class="secondary sm" id="statRefresh">Refresh</button></div>
-      <div class="stats" id="statCards"></div>
-      <div class="panel" id="byAgentPanel" hidden><div style="font-weight:600;margin-bottom:8px">By agent</div><div class="scroll" style="border:0"><table class="hist" id="byAgent"></table></div></div>
-      <div class="panel"><div style="font-weight:600;margin-bottom:8px">Sessions per day — last 14 days</div><div id="statChart"></div></div>
-      <div class="panel"><div style="font-weight:600">Devices</div><div id="statDevices"></div></div>
-    </div>
-
-    <div class="pane" id="pane-team" hidden style="overflow:auto">
-      <div class="panel" style="margin-top:0">
-        <div style="font-weight:600;margin-bottom:6px">Team members</div>
-        <div class="hint" style="margin-bottom:10px">Add a new agent in Supabase: <b>Authentication → Users → Add user → Create new user</b> (email + password, tick "Auto Confirm User"). They appear here after their first sign-in or after Refresh. Turning an agent off blocks their sign-in and their history.</div>
-        <div class="scroll" style="border:0"><table class="hist team" id="teamTable"></table></div>
-        <button class="secondary sm" id="teamRefresh" style="margin-top:10px">Refresh</button>
-      </div>
-    </div>
-  </section>
+<aside>
+<div class="card">
+<h3>New client session</h3>
+<form id="newForm">
+<label for="newAgent" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Agent name (who handles this client)</label>
+<input id="newAgent" maxlength="40" placeholder="e.g. Ivan" style="width:100%;margin-bottom:8px">
+<div class="row" style="flex-wrap:nowrap">
+<input id="newLabel" maxlength="40" placeholder="Client name or note (optional)">
+<button class="primary" type="submit">Create code</button>
+</div>
+</form>
+<div class="hint">Each client gets their own code. Send them the link — the code is already filled in.</div>
+</div>
+<details class="card" id="phoneCard">
+<summary style="cursor:pointer;font-weight:600">Phone clients (Google Meet / WhatsApp)</summary>
+<div class="hint" style="margin:8px 0 10px">Phones cannot share the screen from a browser. A client on a phone will get buttons to share through these apps instead.</div>
+<label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Your Google Meet link</label>
+<input id="meetLink" placeholder="https://meet.google.com/abc-defg-hij" style="margin-bottom:10px">
+<label style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">Your WhatsApp number (with country code)</label>
+<input id="waNumber" placeholder="+48 123 456 789">
+<div class="hint">Saved in this browser. New connections get them automatically.</div>
+</details>
+<div class="row" style="justify-content:space-between;margin-top:8px"><h3 style="margin:0">Sessions</h3>
+<button class="ghost sm" id="wipeBtn" title="Close all codes and remove all data saved in this browser">Close all &amp; wipe data</button></div>
+<select id="agentShow" hidden style="width:100%;margin:6px 0 2px"></select>
+<div id="list"></div>
+</aside>
+<section class="view">
+<div class="tabs">
+<button class="tab on" data-tab="live">Live</button>
+<button class="tab" data-tab="history">History</button>
+<button class="tab" data-tab="stats">Statistics</button>
+<button class="tab" data-tab="team" id="teamTab" hidden>Team</button>
+<button class="tab" data-tab="security" id="secTab" hidden>Security</button>
+</div>
+<div class="pane" id="pane-live">
+<div class="toolbar">
+<div class="title" id="viewTitle">No screen selected</div>
+<div class="row">
+<div class="zoom" id="zoomBox" hidden>
+<button class="secondary sm" id="zoomOut" title="Zoom out">−</button>
+<span id="zoomVal">100%</span>
+<button class="secondary sm" id="zoomIn" title="Zoom in (or mouse wheel)">+</button>
+<button class="secondary sm" id="zoomReset" title="Fit to screen">Fit</button>
+<button class="secondary sm" id="lensBtn" title="Round magnifier under the mouse">Magnifier</button>
+<button class="secondary sm" id="ptrBtn" title="Show the client where to click: move = arrow, click = mark">Pointer</button>
+</div>
+<button class="secondary sm" id="soundBtn" hidden>Unmute</button>
+<button class="secondary sm" id="fsBtn">Full screen</button>
+</div>
+</div>
+<div class="live">
+<div class="stage" id="stage">
+<video id="remote" autoplay muted playsinline></video>
+<div class="wm" id="wm" aria-hidden="true"></div>
+<canvas id="lens" class="lens" width="440" height="440"></canvas>
+<div class="overlay" id="overlay">
+<div>
+<div style="font-size:16px;color:#fff;font-weight:600">How it works</div>
+<ol>
+<li>Click <b>Create code</b> on the left.</li>
+<li>Send the client the link (or tell them the code).</li>
+<li>When the client connects, the session turns blue.</li>
+<li>Click <b>Ask to share</b> — the client presses "Share my screen".</li>
+<li>Their screen appears here. You can only watch, not control.</li>
+</ol>
+</div>
+</div>
+</div>
+<div class="chat" id="chat">
+<div class="chat-head" id="chatHead">Chat</div>
+<div class="msgs" id="msgs"><div class="hint">Select a connected client to chat.</div></div>
+<div class="quick" id="quick"></div>
+<form id="chatForm"><input id="chatInput" maxlength="1000" placeholder="Type a message…" autocomplete="off" disabled><button class="primary sm" id="chatSend" disabled>Send</button></form>
+</div>
+</div>
+<div class="hint">Keep this tab open — clients can only connect while it is open. Mouse wheel = zoom, drag = move, double-click = zoom in/out.</div>
+</div>
+<div class="pane" id="pane-history" hidden>
+<div class="toolbar">
+<div class="row" style="flex:1">
+<input id="histSearch" placeholder="Search by client, code or result" style="max-width:300px">
+<select id="histAgent" class="agentFilter" hidden></select>
+</div>
+<div class="row">
+<button class="secondary sm" id="histExport">Export to Excel (CSV)</button>
+<button class="ghost sm" id="histClear">Clear history</button>
+</div>
+</div>
+<div class="scroll"><table class="hist">
+<thead><tr><th>Date</th><th class="ownerCol" hidden>Agent</th><th>Client</th><th>Code</th><th>Device</th><th>Duration</th><th>Screen shared</th><th>Time to screen</th><th>Messages</th><th>Result</th></tr></thead>
+<tbody id="histBody"></tbody></table></div>
+<div class="hint" id="histNote">Shared history for your team. Chat texts are not saved — only the number of messages.</div>
+</div>
+<div class="pane" id="pane-stats" hidden style="overflow:auto">
+<div class="toolbar"><div class="row"><span class="hint">Period</span>
+<select id="statPeriod"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
+<select id="statAgent" class="agentFilter" hidden></select></div>
+<button class="secondary sm" id="statRefresh">Refresh</button></div>
+<div class="stats" id="statCards"></div>
+<div class="panel" id="byAgentPanel" hidden><div style="font-weight:600;margin-bottom:8px">By agent</div><div class="scroll" style="border:0"><table class="hist" id="byAgent"></table></div></div>
+<div class="panel"><div style="font-weight:600;margin-bottom:8px">Sessions per day — last 14 days</div><div id="statChart"></div></div>
+<div class="panel"><div style="font-weight:600">Devices</div><div id="statDevices"></div></div>
+</div>
+<div class="pane" id="pane-team" hidden style="overflow:auto">
+<div class="panel" style="margin-top:0">
+<div style="font-weight:600;margin-bottom:6px">Team members</div>
+<div class="hint" style="margin-bottom:10px">Add a new agent in Supabase: <b>Authentication → Users → Add user → Create new user</b> (email + password, tick "Auto Confirm User"). They appear here after their first sign-in or after Refresh. Turning an agent off blocks their sign-in and their history.</div>
+<div class="scroll" style="border:0"><table class="hist team" id="teamTable"></table></div>
+<button class="secondary sm" id="teamRefresh" style="margin-top:10px">Refresh</button>
+</div>
+</div>
+<div class="pane" id="pane-security" hidden style="overflow:auto">
+<div class="panel" id="secMissing" hidden style="margin-top:0;border-color:#f59e0b">
+<b>Security is not installed yet.</b> In Supabase open <b>SQL Editor → New query</b>, paste the file <b>supabase-security.sql</b>, press <b>Run</b>, then reload this page.
+</div>
+<div class="panel" style="margin-top:0">
+<div style="font-weight:600;margin-bottom:6px">Allowed IP addresses</div>
+<div class="hint" style="margin-bottom:10px">Your IP right now: <b id="secMyIp">…</b> <button class="secondary sm" id="secAddMine">Add my IP</button><br>
+Ask each office or agent to open <b>whatismyip.com</b> and send you the address. A range like <code>88.12.34.0/24</code> allows the whole office network.</div>
+<label class="chk"><input type="checkbox" id="secIpCheck"> <span><b>Agents can use the panel only from the IPs below</b><br><span class="hint">From any other IP they are signed out and their codes stop working.</span></span></label>
+<label class="chk"><input type="checkbox" id="secAdmins"> <span><b>Admins too (also me)</b><br><span class="hint">Strongest. Add your own IP first. If you lock yourself out, see the last lines of supabase-security.sql.</span></span></label>
+<form id="secIpForm" class="row" style="margin:12px 0 8px;flex-wrap:wrap">
+<input id="secIp" placeholder="IP, e.g. 88.12.34.56" maxlength="43" style="flex:1;min-width:180px">
+<input id="secIpNote" placeholder="Note, e.g. Office Warsaw" maxlength="60" style="flex:1;min-width:160px">
+<button class="primary" type="submit">Add IP</button>
+</form>
+<div class="scroll" style="border:0"><table class="hist" id="secIps"></table></div>
+</div>
+<div class="panel">
+<div class="row" style="justify-content:space-between"><div style="font-weight:600">Open codes right now (all agents)</div><button class="secondary sm" id="secRefresh">Refresh</button></div>
+<div class="hint" style="margin:4px 0 10px">Who is working with which client. <b>Close</b> stops that code at once — the client is disconnected and cannot use it again.</div>
+<div class="scroll" style="border:0"><table class="hist" id="secCodes"></table></div>
+</div>
+<div class="panel">
+<div style="font-weight:600;margin-bottom:8px">Security log (last 200)</div>
+<div class="scroll" style="border:0"><table class="hist" id="secLog"></table></div>
+</div>
+</div>
+</section>
 </div>
 <div class="toast" id="toast"></div>
 <div id="qrModal" class="qr-modal" hidden>
-  <div class="qr-box">
-    <div class="qr-title">Scan with the phone camera</div>
-    <div class="qr-sub" id="qrCode"></div>
-    <div id="qrImg" class="qr-img"></div>
-    <div class="hint" style="text-align:center">Opens the client page on the phone. Android: it offers the ScreenLink app with the code already filled in the link.</div>
-    <div class="row" style="justify-content:center;margin-top:12px">
-      <button class="secondary sm" id="qrCopy">Copy link</button>
-      <button class="primary sm" id="qrClose">Close</button>
-    </div>
-  </div>
+<div class="qr-box">
+<div class="qr-title">Scan with the phone camera</div>
+<div class="qr-sub" id="qrCode"></div>
+<div id="qrImg" class="qr-img"></div>
+<div class="hint" style="text-align:center">Opens the client page on the phone. Android: it offers the ScreenLink app with the code already filled in the link.</div>
+<div class="row" style="justify-content:center;margin-top:12px">
+<button class="secondary sm" id="qrCopy">Copy link</button>
+<button class="primary sm" id="qrClose">Close</button>
 </div>
-
-<!-- PeerJS: uses peerjs.min.js from this site if you uploaded it, otherwise the CDN -->
+</div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="peerjs.min.js"></script>
 <script>if (typeof Peer === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"><\/script>');</script>
-<script>
-  // ===== Team database (Supabase) — paste your project values here =====
-  // Supabase → Project Settings → API (or "Connect"): Project URL and the anon / publishable key.
-  // The anon key is meant to be public; the database security rules protect the data.
-  const SUPABASE_URL = 'https://zwixxyaodkgzhrhfoyfy.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_CLst5OfH2RxxJNueFUwhrA_8gXAoxhK';
-
-  // ===== Settings (must be the same in admin.html and index.html) =====
-  const PREFIX = 'screenlink-demo-7k2';
-
-  // TURN servers relay the video when a network blocks direct connections
-  // (black screen while the status says "Sharing"). Paste the "iceServers" list
-  // from your free Metered / Open Relay dashboard between the brackets, e.g.:
-  //   { urls: 'turn:standard.relay.metered.ca:80', username: 'XXXX', credential: 'YYYY' },
-  //   { urls: 'turn:standard.relay.metered.ca:443?transport=tcp', username: 'XXXX', credential: 'YYYY' },
-  const TURN_SERVERS = [
-
-  ];
-
-  // Privacy: hide your and the client's real IP addresses from each other by sending
-  // all video through the TURN relay. Works only when TURN_SERVERS is filled in.
-  const RELAY_ONLY = false;
-
-  const ICE = {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun.cloudflare.com:3478' },
-      ...TURN_SERVERS
-    ],
-    iceTransportPolicy: RELAY_ONLY && TURN_SERVERS.length ? 'relay' : 'all'
-  };
-
-  // Security code: both sides compute it from the encryption keys of THIS connection.
-  // If someone sits in the middle, the codes on the two screens will NOT match.
-  async function securityCode(pc) {
-    const fp = (sdp) => ((sdp || '').match(/a=fingerprint:\S+ ([0-9A-F:]+)/i) || [])[1] || '';
-    for (let i = 0; i < 40 && !(pc && pc.localDescription && pc.remoteDescription); i++) await new Promise((r) => setTimeout(r, 100));
-    if (!pc || !pc.localDescription || !pc.remoteDescription) return '';
-    const parts = [fp(pc.localDescription.sdp), fp(pc.remoteDescription.sdp)].map((x) => x.toUpperCase()).sort();
-    if (!parts[0] || !parts[1]) return '';
-    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('|'))));
-    const n = ((hash[0] << 24) >>> 0) + (hash[1] << 16) + (hash[2] << 8) + hash[3];
-    const s = String(n % 100000000).padStart(8, '0');
-    return s.slice(0, 4) + ' ' + s.slice(4);
-  }
-
-  const $ = (id) => document.getElementById(id);
-  const HOWTO = $('overlay').innerHTML;
-  const sessions = new Map(); // code -> session
-  let selected = null;
-
-  const STATUS = {
-    offline:   'Offline — reconnecting',
-    waiting:   'Waiting for client',
-    pending:   'Wants to connect — check and allow',
-    connected: 'Client connected',
-    sharing:   'Sharing screen',
-    taken:     'Code open in another tab'
-  };
-
-  // ---------- storage ----------
-  function loadSaved() {
-    try { return JSON.parse(localStorage.getItem('sl-sessions') || '[]'); } catch { return []; }
-  }
-  function save() {
-    try {
-      localStorage.setItem('sl-sessions', JSON.stringify(
-        [...sessions.values()].map((s) => ({ code: s.code, label: s.label, created: s.created, agent: s.agent || '' }))
-      ));
-    } catch {}
-  }
-  const agentName = () => $('agentName').value.trim() || 'Support';
-  // Phone fallback settings
-  ['meetLink', 'waNumber'].forEach((id) => {
-    try { $(id).value = localStorage.getItem('sl-' + id) || ''; } catch {}
-    $(id).addEventListener('change', () => {
-      try { localStorage.setItem('sl-' + id, $(id).value.trim()); } catch {}
-      sessions.forEach((s) => { if (s.conn && s.conn.open && s.approved) s.conn.send(welcomeMsg(s)); });
-    });
-  });
-  if (!$('meetLink').value && !$('waNumber').value) $('phoneCard').open = true;
-  const welcomeMsg = (s) => ({
-    t: 'welcome',
-    agent: (s && s.agent) || agentName(),
-    meet: $('meetLink').value.trim(),
-    wa: $('waNumber').value.replace(/[^0-9]/g, '')
-  });
-  try { $('agentName').value = localStorage.getItem('sl-agent-name') || ''; } catch {}
-  try { $('newAgent').value = localStorage.getItem('sl-new-agent') || localStorage.getItem('sl-agent-name') || ''; } catch {}
-  $('agentShow').addEventListener('change', () => render());
-  $('agentName').addEventListener('change', () => {
-    try { localStorage.setItem('sl-agent-name', $('agentName').value.trim()); } catch {}
-  });
-
-  // ---------- helpers ----------
-  // 10 random characters (no look-alikes 0/O, 1/I/L) from the browser's secure RNG:
-  // ~10^15 combinations — impossible to guess or to squat.
-  const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  function newCode() {
-    let c;
-    do {
-      const bytes = crypto.getRandomValues(new Uint8Array(10));
-      c = Array.from(bytes, (b) => ALPHABET[b % ALPHABET.length]).join('');
-    } while (sessions.has(c));
-    return c;
-  }
-  const pretty = (code) => code.slice(0, 5) + '-' + code.slice(5);
-  const isValidCode = (c) => /^[A-HJKMNP-Z2-9]{10}$/.test(c || '');
-
-  // Unused codes stop working after this many hours
-  const CODE_TTL_HOURS = 24;
-  const expiresAt = (s) => s.created + CODE_TTL_HOURS * 3600e3;
-  function expiryText(s) {
-    const left = expiresAt(s) - Date.now();
-    if (left <= 0) return 'expired';
-    const h = Math.floor(left / 3600e3), m = Math.floor((left % 3600e3) / 60e3);
-    return 'expires in ' + (h ? h + 'h ' : '') + m + 'm';
-  }
-  const clientLink = (code) => new URL('index.html', location.href).href + '#c=' + pretty(code);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function toast(text) {
-    $('toast').textContent = text;
-    $('toast').classList.add('show');
-    clearTimeout(toast.t);
-    toast.t = setTimeout(() => $('toast').classList.remove('show'), 1800);
-  }
-  async function copy(text) {
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t);
-      t.select(); document.execCommand('copy'); t.remove();
-    }
-  }
-  function beep(freq) {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = freq || 880; g.gain.value = 0.08;
-      o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.15);
-    } catch {}
-  }
-
-  // ---------- sessions ----------
-  function createSession(label, code, created, agent) {
-    const s = {
-      code: code || newCode(), label: label || '', created: created || Date.now(), agent: agent || '',
-      state: 'offline', peer: null, conn: null, call: null, stream: null, clientName: '', deleted: false
-    };
-    sessions.set(s.code, s);
-    goOnline(s);
-    return s;
-  }
-
-  function goOnline(s) {
-    const peer = new Peer(PREFIX + '-' + s.code, { config: ICE });
-    s.peer = peer;
-
-    peer.on('open', () => { if (!s.conn) s.state = 'waiting'; render(); });
-
-    peer.on('connection', (conn) => {
-      // Only one client per code
-      if (s.conn && s.conn.open) {
-        conn.on('open', () => { conn.send({ t: 'busy' }); setTimeout(() => conn.close(), 300); });
-        return;
-      }
-      s.conn = conn;
-      s.clientName = (conn.metadata && conn.metadata.name) || '';
-      s.approved = false;
-      s.secCode = '';
-      s.chat = [];
-      s.unread = 0;
-      startLog(s);
-      conn.on('open', () => {
-        s.state = 'pending';
-        render();
-        beep(660);
-        toast((s.clientName || s.label || 'A client') + ' wants to connect' + (s.agent ? ' to ' + s.agent : '') + ' (code ' + pretty(s.code) + ')');
-        securityCode(conn.peerConnection).then((c) => { if (s.conn === conn) { s.secCode = c; render(); } });
-        // Not allowed within 3 minutes → reject automatically
-        setTimeout(() => { if (s.conn === conn && !s.approved) rejectClient(s, 'timeout'); }, 180e3);
-      });
-      conn.on('data', (d) => {
-        if (!d || typeof d !== 'object') return;
-        if (d.t === 'hello') {
-          s.clientName = d.name || s.clientName;
-          s.mobile = !!d.mobile;
-          if (s.log) {
-            s.log.client = s.clientName || s.label || '';
-            s.log.device = d.app === 'android' ? 'Android app' : (d.mobile ? 'Phone browser' : 'Computer');
-          }
-          render();
-          if (s.mobile) toast((s.clientName || 'The client') + ' is on a phone — they cannot share the screen');
-        }
-        if (!s.approved) return; // ignore everything until you allow the client
-        if (d.t === 'stopped') { clearCall(s); s.state = 'connected'; render(); }
-        if (d.t === 'surface') { s.surface = d.v; render(); }
-        if (d.t === 'chat' && typeof d.text === 'string' && d.text.trim()) {
-          addMsg(s, 'client', d.text);
-          beep(520);
-          if (selected !== s.code && !(selected && sessions.get(selected) && sessions.get(selected).stream)) selected = s.code;
-          toast((s.clientName || 'Client') + ': ' + d.text.slice(0, 70));
-          flashTitle();
-          render();
-        }
-      });
-      conn.on('close', () => {
-        if (s.conn !== conn) return;
-        s.conn = null;
-        clearCall(s);
-        finishLog(s, 'Client left');
-        if (!s.deleted) { s.state = peer.open ? 'waiting' : 'offline'; render(); toast('Client left session ' + pretty(s.code)); }
-      });
-    });
-
-    peer.on('call', (call) => {
-      // Only the client you allowed, over the same connection, may send video
-      if (!s.approved || !s.conn || call.peer !== s.conn.peer) { try { call.close(); } catch {} return; }
-      if (s.call) { try { s.call.close(); } catch {} }
-      s.call = call;
-      s.ice = 'new';
-      call.answer(); // view only — the admin sends nothing back
-      watchIce(s, call);
-      call.on('stream', (stream) => {
-        if (s.call !== call) return;
-        s.stream = stream;
-        s.state = 'sharing';
-        if (s.log) { if (!s.log.firstShareAt) s.log.firstShareAt = Date.now(); s.log.shareStart = Date.now(); }
-        const cur = selected && sessions.get(selected);
-        if (!cur || !cur.stream) selected = s.code; // show it right away if nothing else is on screen
-        render();
-        beep(880);
-        toast((s.clientName || s.label || 'Client') + ' is sharing the screen' + (s.agent ? ' with ' + s.agent : ''));
-      });
-      call.on('close', () => {
-        if (s.call !== call) return;
-        clearCall(s);
-        if (s.conn) s.state = 'connected';
-        render();
-      });
-    });
-
-    peer.on('disconnected', () => {
-      if (s.deleted || peer.destroyed) return;
-      s.state = s.conn ? s.state : 'offline';
-      render();
-      setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 1000);
-    });
-
-    peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') { s.state = 'taken'; render(); }
-      else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { s.state = 'offline'; render(); }
-    });
-  }
-
-  function allowClient(s) {
-    if (!s.conn || s.approved) return;
-    s.approved = true;
-    s.state = 'connected';
-    if (s.log) s.log.approvedAt = Date.now();
-    s.conn.send(welcomeMsg(s));
-    render();
-  }
-  function rejectClient(s, why) {
-    if (!s.conn) return;
-    const conn = s.conn;
-    if (s.log && !s.log.outcome) s.log.outcome = why === 'timeout' ? 'Not allowed in time' : 'Rejected';
-    try { conn.send({ t: 'rejected', why: why || '' }); } catch {}
-    setTimeout(() => { try { conn.close(); } catch {} }, 300);
-    toast('Connection rejected');
-  }
-
-  function clearCall(s) {
-    if (s.log && s.log.shareStart) { s.log.sharedMs += Date.now() - s.log.shareStart; s.log.shareStart = null; }
-    s.call = null; s.stream = null; s.ice = ''; s.surface = '';
-  }
-  const SURFACE = { monitor: 'entire screen', window: 'one window only', browser: 'one browser tab only' };
-
-  // Follow the real video connection, not just the signalling
-  function watchIce(s, call) {
-    const attach = (tries) => {
-      const pc = call.peerConnection;
-      if (!pc) { if (tries < 20) setTimeout(() => attach(tries + 1), 150); return; }
-      const update = () => {
-        if (s.call !== call) return;
-        s.ice = pc.iceConnectionState;
-        render();
-      };
-      pc.addEventListener('iceconnectionstatechange', update);
-      update();
-      setTimeout(() => {
-        if (s.call === call && !['connected', 'completed'].includes(pc.iceConnectionState)) { s.ice = 'failed'; render(); }
-      }, 15000);
-    };
-    attach(0);
-  }
-  const iceOk = (s) => ['connected', 'completed'].includes(s.ice);
-
-  function endSession(s) {
-    if (s.log && !s.log.outcome) s.log.outcome = s.log.firstShareAt ? 'Completed' : 'Ended by agent';
-    if (s.conn) { try { s.conn.send({ t: 'end' }); } catch {} }
-    setTimeout(() => {
-      if (s.call) { try { s.call.close(); } catch {} }
-      if (s.conn) { try { s.conn.close(); } catch {} }
-    }, 200);
-  }
-
-  function deleteSession(s) {
-    s.deleted = true;
-    endSession(s);
-    setTimeout(() => { try { s.peer.destroy(); } catch {} }, 400);
-    sessions.delete(s.code);
-    if (selected === s.code) selected = null;
-    save();
-    render();
-  }
-
-  // ---------- rendering ----------
-  function render() {
-    const list = $('list');
-    const all = [...sessions.values()].sort((a, b) => b.created - a.created);
-    const agents = [...new Set(all.map((s) => s.agent).filter(Boolean))].sort();
-    const show = $('agentShow');
-    if (show.value && !agents.includes(show.value)) show.value = '';
-    const cur = show.value;
-    show.hidden = agents.length < 2;
-    show.innerHTML = '<option value="">All agents (' + all.length + ')</option>' + agents.map((a) =>
-      '<option value="' + esc(a) + '"' + (a === cur ? ' selected' : '') + '>' + esc(a) + ' (' + all.filter((s) => s.agent === a).length + ')</option>').join('');
-    const items = cur ? all.filter((s) => s.agent === cur) : all;
-    if (!items.length) {
-      list.innerHTML = '<div class="empty">No sessions yet.<br>Create a code for your first client.</div>';
-    } else {
-      list.innerHTML = items.map((s) => {
-        const who = s.clientName || s.label || 'Client';
-        let status = s.state === 'connected' || s.state === 'sharing'
-          ? (s.state === 'sharing' ? 'Sharing: ' : 'Connected: ') + esc(who)
-          : STATUS[s.state];
-        if (s.state === 'pending') status = esc(who) + ' wants to connect';
-        if (s.state === 'connected' && s.mobile) status = esc(who) + ' is on a phone — cannot share';
-        if (s.state === 'sharing' && (s.surface === 'window' || s.surface === 'browser')) status = esc(who) + ' shares ' + SURFACE[s.surface];
-        if (s.state === 'sharing' && s.ice === 'failed') status = 'Video blocked by network';
-        else if (s.state === 'sharing' && !iceOk(s)) status = 'Connecting video: ' + esc(who);
-        return '<div class="card session' + (selected === s.code ? ' selected' : '') + '">' +
-          '<div class="top"><div>' + (s.agent ? '<div class="agent-tag" title="Agent who handles this client">Agent: ' + esc(s.agent) + '</div>' : '') + '<div class="label">' + esc(s.label || 'Client session') + (s.unread ? '<span class="badge">' + s.unread + '</span>' : '') + '</div>' +
-          '<div class="code">' + pretty(s.code) + '</div>' +
-          '<div class="hint" style="margin:-4px 0 6px">' + (s.conn ? 'in use' : expiryText(s)) + ' · one session only</div></div>' +
-          '<button class="ghost" title="Delete session" data-act="delete" data-code="' + s.code + '">✕</button></div>' +
-          '<span class="pill s-' + s.state + '"><span class="dot"></span>' + status + '</span>' +
-          (s.stream ? '<video data-code="' + s.code + '" data-act="view" autoplay muted playsinline></video>' : '') +
-          (s.conn && s.secCode ? '<div class="sec">Security code: <b>' + s.secCode + '</b><br><span>Ask the client to read the code on their screen. Different code = do not continue.</span></div>' : '') +
-          '<div class="row actions">' +
-            (s.state === 'pending' ? '<button class="primary sm" data-act="allow" data-code="' + s.code + '">Allow</button><button class="danger sm" data-act="reject" data-code="' + s.code + '">Reject</button>' : '') +
-            '<button class="secondary sm" data-act="link" data-code="' + s.code + '">Copy link</button>' +
-            '<button class="secondary sm" data-act="qr" data-code="' + s.code + '" title="QR code for the client phone">QR</button>' +
-            (s.state === 'connected' ? '<button class="primary sm" data-act="ask" data-code="' + s.code + '">Ask to share</button>' : '') +
-            (s.state === 'sharing' ? '<button class="primary sm" data-act="view" data-code="' + s.code + '">View</button>' : '') +
-            (s.conn && s.approved && selected !== s.code ? '<button class="secondary sm" data-act="view" data-code="' + s.code + '">Chat</button>' : '') +
-            (s.conn ? '<button class="secondary sm" data-act="end" data-code="' + s.code + '">End &amp; close code</button>' : '') +
-          '</div></div>';
-      }).join('');
-      list.querySelectorAll('video[data-code]').forEach((v) => {
-        const s = sessions.get(v.dataset.code);
-        if (s && s.stream) { v.srcObject = s.stream; v.play().catch(() => {}); }
-      });
-    }
-    renderStage();
-    renderChat();
-  }
-
-  function renderStage() {
-    const s = selected && sessions.get(selected);
-    const video = $('remote');
-    $('zoomBox').hidden = !(s && s.stream);
-    if (s && s.stream) {
-      if (video.srcObject !== s.stream) { if (ptrOn) setPtr(false); video.srcObject = s.stream; video.play().catch(() => {}); resetZoom(); }
-      if (s.ice === 'failed' || s.ice === 'disconnected') {
-        $('overlay').hidden = false;
-        $('overlay').innerHTML = '<div><div style="font-size:16px;color:#fff;font-weight:600">The video cannot get through</div>' +
-          '<p style="color:#aab2c0;max-width:460px;margin:10px auto 0">The client is sharing, but your network or theirs blocks direct connections. ' +
-          'Add a TURN server in the settings at the top of admin.html and index.html, or ask the client to try another network (for example, a phone hotspot).</p></div>';
-      } else if (!iceOk(s)) {
-        $('overlay').hidden = false;
-        $('overlay').innerHTML = '<div><div class="spin"></div>Connecting video…</div>';
-      } else {
-        $('overlay').hidden = true;
-      }
-      $('viewTitle').textContent = 'Viewing: ' + (s.clientName || s.label || 'Client') + (s.agent ? ' · agent ' + s.agent : '') + ' · code ' + pretty(s.code) +
-        (SURFACE[s.surface] ? ' · ' + SURFACE[s.surface] : '');
-      $('soundBtn').hidden = !s.stream.getAudioTracks().length;
-    } else {
-      if (video.srcObject) resetZoom();
-      setLens(false);
-      if (ptrOn) setPtr(false);
-      video.srcObject = null;
-      $('overlay').innerHTML = HOWTO;
-      $('overlay').hidden = false;
-      $('viewTitle').textContent = s ? 'Session ' + pretty(s.code) + ' — not sharing yet' : 'No screen selected';
-      $('soundBtn').hidden = true;
-    }
-  }
-
-  // ---------- events ----------
-  $('newForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const agent = $('newAgent').value.trim();
-    if (!agent) { $('newAgent').focus(); toast('Type the agent name first — so everyone knows who handles this client'); return; }
-    try { localStorage.setItem('sl-new-agent', agent); } catch {}
-    const s = createSession($('newLabel').value.trim(), null, null, agent);
-    $('newLabel').value = '';
-    save();
-    render();
-    copy(clientLink(s.code));
-    toast('Code ' + pretty(s.code) + ' created — link copied');
-  });
-
-  $('list').addEventListener('click', (e) => {
-    const el = e.target.closest('[data-act]');
-    if (!el) return;
-    const s = sessions.get(el.dataset.code);
-    if (!s) return;
-    const act = el.dataset.act;
-    if (act === 'link') { copy(clientLink(s.code)); toast('Link copied'); }
-    if (act === 'qr') { showQr(s); }
-    if (act === 'allow') { allowClient(s); toast('Client allowed'); }
-    if (act === 'reject') { rejectClient(s, 'agent'); }
-    if (act === 'ask' && s.conn) { s.conn.send({ t: 'request' }); toast('Request sent to the client'); }
-    if (act === 'view') { selected = s.code; render(); }
-    if (act === 'end') { deleteSession(s); toast('Session ended — code ' + pretty(s.code) + ' no longer works'); }
-    if (act === 'delete') { if (confirm('Delete session ' + pretty(s.code) + '? The code will stop working.')) deleteSession(s); }
-  });
-
-  $('wipeBtn').onclick = () => {
-    if (!confirm('Close ALL codes and delete everything this panel saved in this browser?')) return;
-    [...sessions.values()].forEach((s) => deleteSession(s));
-    try { Object.keys(localStorage).filter((k) => k.startsWith('sl-')).forEach((k) => localStorage.removeItem(k)); } catch {}
-    ['agentName', 'meetLink', 'waNumber'].forEach((id) => ($(id).value = ''));
-    toast('All codes closed, data wiped');
-  };
-
-
-  // QR code as SVG (library qrcode-generator); empty string if the library did not load
-  function qrSvg(text, cell) {
-    try {
-      const qr = qrcode(0, 'M');
-      qr.addData(text);
-      qr.make();
-      return qr.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true });
-    } catch { return ''; }
-  }
-
-  let qrLink = '';
-  function showQr(s) {
-    qrLink = clientLink(s.code);
-    const svg = qrSvg(qrLink, 6);
-    $('qrImg').innerHTML = svg || '<div class="hint">QR could not load. Use Copy link instead.</div>';
-    $('qrCode').textContent = (s.label ? s.label + ' · ' : '') + pretty(s.code);
-    $('qrModal').hidden = false;
-  }
-  $('qrClose').onclick = () => ($('qrModal').hidden = true);
-  $('qrModal').addEventListener('click', (e) => { if (e.target === $('qrModal')) $('qrModal').hidden = true; });
-  $('qrCopy').onclick = () => { copy(qrLink); toast('Link copied'); };
-
-
-  // =====================================================================
-  //  MAGNIFIER — zoom with the wheel, drag to move, round lens
-  // =====================================================================
-  const Z = { k: 1, x: 0, y: 0 };
-  let lensOn = false, lensPos = null, lensRaf = 0, dragFrom = null;
-  const stageEl = $('stage');
-  function applyZoom() {
-    $('remote').style.transform = 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.k + ')';
-    $('zoomVal').textContent = Math.round(Z.k * 100) + '%';
-    stageEl.classList.toggle('zoomed', Z.k > 1);
-    stageEl.classList.toggle('can-zoom', Z.k === 1 && !!$('remote').srcObject);
-  }
-  function clampZoom() {
-    const r = stageEl.getBoundingClientRect();
-    Z.x = Math.min(0, Math.max(r.width - r.width * Z.k, Z.x));
-    Z.y = Math.min(0, Math.max(r.height - r.height * Z.k, Z.y));
-  }
-  function zoomAt(factor, cx, cy) {
-    const k2 = Math.min(6, Math.max(1, Z.k * factor));
-    const ratio = k2 / Z.k;
-    Z.x = cx - (cx - Z.x) * ratio;
-    Z.y = cy - (cy - Z.y) * ratio;
-    Z.k = k2;
-    if (Z.k === 1) { Z.x = 0; Z.y = 0; }
-    clampZoom();
-    applyZoom();
-  }
-  function resetZoom() { Z.k = 1; Z.x = 0; Z.y = 0; applyZoom(); }
-  const hasVideo = () => !!$('remote').srcObject;
-  const centre = () => { const r = stageEl.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
-  $('zoomIn').onclick = () => zoomAt(1.4, ...centre());
-  $('zoomOut').onclick = () => zoomAt(1 / 1.4, ...centre());
-  $('zoomReset').onclick = resetZoom;
-  stageEl.addEventListener('wheel', (e) => {
-    if (!hasVideo()) return;
-    e.preventDefault();
-    const r = stageEl.getBoundingClientRect();
-    zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
-  }, { passive: false });
-  stageEl.addEventListener('dblclick', (e) => {
-    if (!hasVideo() || ptrOn) return;
-    const r = stageEl.getBoundingClientRect();
-    if (Z.k > 1) resetZoom(); else zoomAt(2.5, e.clientX - r.left, e.clientY - r.top);
-  });
-  stageEl.addEventListener('pointerdown', (e) => {
-    if (ptrOn) { downAt = { x: e.clientX, y: e.clientY }; return; }
-    if (!hasVideo() || Z.k === 1) return;
-    dragFrom = { x: e.clientX - Z.x, y: e.clientY - Z.y };
-    stageEl.classList.add('drag');
-    stageEl.setPointerCapture(e.pointerId);
-  });
-  stageEl.addEventListener('pointermove', (e) => {
-    const r = stageEl.getBoundingClientRect();
-    lensPos = { x: e.clientX - r.left, y: e.clientY - r.top };
-    if (ptrOn && performance.now() - lastPtr > 60) {
-      lastPtr = performance.now();
-      const p = toVideo(lensPos);
-      sendPtr(p ? { t: 'ptr', x: p.x, y: p.y } : { t: 'ptr', hide: 1 });
-    }
-    if (dragFrom) { Z.x = e.clientX - dragFrom.x; Z.y = e.clientY - dragFrom.y; clampZoom(); applyZoom(); }
-  });
-  const endDrag = () => { dragFrom = null; stageEl.classList.remove('drag'); };
-  stageEl.addEventListener('pointerup', (e) => {
-    if (ptrOn && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) {
-      const p = toVideo(lensPos);
-      if (p) { sendPtr({ t: 'mark', x: p.x, y: p.y }); showMark(lensPos); }
-    }
-    downAt = null;
-    endDrag();
-  });
-  stageEl.addEventListener('pointercancel', endDrag);
-  stageEl.addEventListener('pointerleave', () => { lensPos = null; if (ptrOn) sendPtr({ t: 'ptr', hide: 1 }); });
-
-  // ---------- POINTER: show the client where to click ----------
-  let ptrOn = false, lastPtr = 0, downAt = null;
-  function toVideo(pos) {
-    const v = $('remote');
-    if (!pos || !v.videoWidth) return null;
-    const r = stageEl.getBoundingClientRect();
-    const ex = (pos.x - Z.x) / Z.k, ey = (pos.y - Z.y) / Z.k;
-    const fit = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
-    const ox = (r.width - v.videoWidth * fit) / 2, oy = (r.height - v.videoHeight * fit) / 2;
-    const u = (ex - ox) / (v.videoWidth * fit), w = (ey - oy) / (v.videoHeight * fit);
-    return (u < 0 || w < 0 || u > 1 || w > 1) ? null : { x: Math.round(u * 10000) / 10000, y: Math.round(w * 10000) / 10000 };
-  }
-  function ptrTarget() { const s = selected && sessions.get(selected); return s && s.conn && s.approved && s.stream ? s : null; }
-  function sendPtr(msg) { const s = ptrTarget(); if (s) { try { s.conn.send(msg); } catch {} } }
-  function showMark(pos) {
-    const m = document.createElement('div');
-    m.className = 'mark';
-    m.style.left = pos.x + 'px'; m.style.top = pos.y + 'px';
-    stageEl.appendChild(m);
-    setTimeout(() => m.remove(), 4000);
-  }
-  function setPtr(on) {
-    const was = ptrOn;
-    ptrOn = !!on && hasVideo();
-    $('ptrBtn').classList.toggle('on-btn', ptrOn);
-    stageEl.classList.toggle('ptr-on', ptrOn);
-    if (was && !ptrOn) sendPtr({ t: 'ptr', hide: 1 });
-    if (ptrOn && !was) { if (lensOn) setLens(false); toast('Pointer on: move the mouse to show, click to mark the spot'); }
-  }
-  $('ptrBtn').onclick = () => setPtr(!ptrOn);
-
-  function setLens(on) {
-    lensOn = on && hasVideo();
-    if (lensOn && ptrOn) setPtr(false);
-    $('lensBtn').classList.toggle('on-btn', lensOn);
-    stageEl.classList.toggle('lens-on', lensOn);
-    $('lens').style.display = 'none';
-    cancelAnimationFrame(lensRaf);
-    if (lensOn) lensRaf = requestAnimationFrame(drawLens);
-  }
-  $('lensBtn').onclick = () => setLens(!lensOn);
-  function drawLens() {
-    if (!lensOn) return;
-    lensRaf = requestAnimationFrame(drawLens);
-    const lens = $('lens'), v = $('remote');
-    if (!lensPos || !v.videoWidth) { lens.style.display = 'none'; return; }
-    const r = stageEl.getBoundingClientRect();
-    // stage point -> video element point (undo zoom) -> video pixel (object-fit: contain)
-    const ex = (lensPos.x - Z.x) / Z.k, ey = (lensPos.y - Z.y) / Z.k;
-    const fit = Math.min(r.width / v.videoWidth, r.height / v.videoHeight);
-    const ox = (r.width - v.videoWidth * fit) / 2, oy = (r.height - v.videoHeight * fit) / 2;
-    const px = (ex - ox) / fit, py = (ey - oy) / fit;
-    if (px < 0 || py < 0 || px > v.videoWidth || py > v.videoHeight) { lens.style.display = 'none'; return; }
-    const shown = fit * Z.k * 2.5;            // lens = 2.5× what you see now
-    const src = 220 / shown;                  // source square in video pixels
-    const ctx = lens.getContext('2d');
-    ctx.clearRect(0, 0, 440, 440);
-    ctx.save();
-    ctx.beginPath(); ctx.arc(220, 220, 220, 0, Math.PI * 2); ctx.clip();
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 440, 440);
-    ctx.drawImage(v, px - src / 2, py - src / 2, src, src, 0, 0, 440, 440);
-    ctx.restore();
-    lens.style.left = (lensPos.x - 110) + 'px';
-    lens.style.top = (lensPos.y - 110) + 'px';
-    lens.style.display = 'block';
-  }
-
-  // =====================================================================
-  //  CHAT with the selected client
-  // =====================================================================
-  const QUICK = [
-    'Please share your entire screen.',
-    'Please open Settings.',
-    'Scroll down a little, please.',
-    'Please wait a moment.',
-    'Thank you! You can stop sharing now.'
-  ];
-  $('quick').innerHTML = QUICK.map((q, i) => '<button type="button" class="secondary" data-q="' + i + '">' + esc(q) + '</button>').join('');
-  $('quick').addEventListener('click', (e) => { const b = e.target.closest('[data-q]'); if (b) sendChat(QUICK[+b.dataset.q]); });
-  const fmtTime = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  // Only http(s) addresses become links; everything else stays plain text
-  const linkify = (t) => esc(t).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,
-    (u) => '<a href="' + u + '" target="_blank" rel="noopener noreferrer nofollow">' + u + '</a>');
-  function addMsg(s, from, text) {
-    s.chat = s.chat || [];
-    s.chat.push({ from, text: String(text).slice(0, 1000), ts: Date.now() });
-    if (from === 'client' && selected !== s.code) s.unread = (s.unread || 0) + 1;
-    if (s.log) s.log.chat++;
-  }
-  function sendChat(text) {
-    const s = selected && sessions.get(selected);
-    text = String(text || '').trim();
-    if (!s || !s.conn || !s.approved || !text) return;
-    try { s.conn.send({ t: 'chat', text }); } catch { return; }
-    addMsg(s, 'agent', text);
-    renderChat();
-  }
-  $('chatForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    sendChat($('chatInput').value);
-    $('chatInput').value = '';
-    $('chatInput').focus();
-  });
-  let lastChatLen = -1, lastChatCode = '';
-  function renderChat() {
-    const s = selected && sessions.get(selected);
-    const can = !!(s && s.conn && s.approved);
-    $('chatInput').disabled = $('chatSend').disabled = !can;
-    $('quick').querySelectorAll('button').forEach((b) => (b.disabled = !can));
-    if (!s) { $('chatHead').textContent = 'Chat'; $('msgs').innerHTML = '<div class="hint">Select a connected client to chat.</div>'; lastChatCode = ''; return; }
-    s.unread = 0;
-    $('chatHead').textContent = 'Chat with ' + (s.clientName || s.label || 'client') + (s.agent ? ' · agent ' + s.agent : '') + (can ? '' : ' (not connected)');
-    const list = s.chat || [];
-    if (list.length === lastChatLen && lastChatCode === s.code) return;
-    lastChatLen = list.length; lastChatCode = s.code;
-    $('msgs').innerHTML = list.length
-      ? list.map((m) => '<div class="msg ' + (m.from === 'agent' ? 'me' : 'them') + '">' + linkify(m.text) + '<small>' + fmtTime(m.ts) + '</small></div>').join('')
-      : '<div class="hint">' + (can ? 'No messages yet. Write to the client or use a quick phrase.' : 'Allow the client first.') + '</div>';
-    $('msgs').scrollTop = $('msgs').scrollHeight;
-  }
-  // Blink the tab title when a message arrives and the panel is in the background
-  let titleTimer = 0;
-  function flashTitle() {
-    if (!document.hidden || titleTimer) return;
-    const orig = document.title; let on = false;
-    titleTimer = setInterval(() => { document.title = (on = !on) ? '● New message' : orig; }, 1000);
-    const stop = () => { if (!document.hidden) { clearInterval(titleTimer); titleTimer = 0; document.title = orig; document.removeEventListener('visibilitychange', stop); } };
-    document.addEventListener('visibilitychange', stop);
-  }
-
-  // =====================================================================
-  //  TEAM DATABASE — sign-in, shared history, statistics, team
-  // =====================================================================
-  const SB = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-  let ME = null;          // { id, email, name, role, active }
-  let HIST = [];          // records in display format, newest first
-  let TEAM = [];          // profiles (owner only)
-  const isOwner = () => !!(ME && ME.role === 'owner');
-  const OUTBOX = 'sl-outbox';
-
-  function startLog(s) {
-    s.log = { agent: s.agent || '', code: s.code, label: s.label || '', client: s.clientName || s.label || '', device: 'Unknown',
-              connectedAt: Date.now(), approvedAt: null, firstShareAt: null, shareStart: null, sharedMs: 0, chat: 0, outcome: null };
-  }
-  function finishLog(s, fallback) {
-    const L = s.log;
-    if (!L) return;
-    s.log = null;
-    if (L.shareStart) { L.sharedMs += Date.now() - L.shareStart; L.shareStart = null; }
-    const end = Date.now();
-    const rec = {
-      start: L.connectedAt, end, client: L.client || L.label, label: L.label, code: L.code, device: L.device,
-      durationMs: end - L.connectedAt, sharedMs: L.sharedMs,
-      toScreenMs: L.firstShareAt ? Math.max(0, L.firstShareAt - L.connectedAt) : null,
-      approved: !!L.approvedAt, shared: !!L.firstShareAt, chat: L.chat,
-      outcome: L.outcome || (L.firstShareAt ? 'Completed' : (L.approvedAt ? fallback : 'Left before allowed')),
-      agentId: ME && ME.id, agent: L.agent || $('agentName').value.trim() || (ME && (ME.name || ME.email)) || ''
-    };
-    HIST.unshift(rec);
-    upload(rec);
-    if (!$('pane-history').hidden) renderHistory();
-    if (!$('pane-stats').hidden) renderStats();
-  }
-  const secs = (ms) => (ms == null ? null : Math.round(ms / 1000));
-  const recToRow = (r) => ({
-    agent_name: r.agent, client: r.client, note: r.label, code: r.code, device: r.device,
-    started_at: new Date(r.start).toISOString(), ended_at: new Date(r.end).toISOString(),
-    duration_s: secs(r.durationMs), shared_s: secs(r.sharedMs), to_screen_s: secs(r.toScreenMs),
-    messages: r.chat, approved: r.approved, shared: r.shared, outcome: r.outcome
-  });
-  const ms = (x) => (x == null ? null : x * 1000);
-  const rowToRec = (r) => ({
-    start: Date.parse(r.started_at), end: Date.parse(r.ended_at), client: r.client, label: r.note, code: r.code || '',
-    device: r.device || 'Unknown', durationMs: ms(r.duration_s), sharedMs: ms(r.shared_s), toScreenMs: ms(r.to_screen_s),
-    approved: !!r.approved, shared: !!r.shared, chat: r.messages || 0, outcome: r.outcome || '',
-    agentId: r.agent_id, agent: r.agent_name || ''
-  });
-  const readOutbox = () => { try { return JSON.parse(localStorage.getItem(OUTBOX) || '[]'); } catch { return []; } };
-  const writeOutbox = (a) => { try { localStorage.setItem(OUTBOX, JSON.stringify(a.slice(-500))); } catch {} };
-  async function upload(rec) {
-    if (!SB || !ME) { writeOutbox(readOutbox().concat([rec])); return; }
-    const { error } = await SB.from('session_log').insert(recToRow(rec));
-    if (error) {
-      writeOutbox(readOutbox().concat([rec]));
-      toast('Not saved to the team history yet (' + (error.message || 'network') + '). Will retry automatically.');
-      console.warn('ScreenLink: history upload failed', error);
-    } else {
-      toast('Session saved to history: ' + (rec.client || 'client') + ' · ' + dur(rec.durationMs));
-    }
-  }
-  async function flushOutbox() {
-    const box = readOutbox().filter((r) => !r.agentId || (ME && r.agentId === ME.id));
-    if (!SB || !ME || !box.length) return;
-    const { error } = await SB.from('session_log').insert(box.map(recToRow));
-    if (!error) writeOutbox(readOutbox().filter((r) => !box.includes(r)));
-  }
-
-  async function refreshHistory() {
-    if (!SB || !ME) return;
-    const since = new Date(Date.now() - 366 * 864e5).toISOString();
-    const { data, error } = await SB.from('session_log').select('*').gte('started_at', since).order('started_at', { ascending: false }).limit(5000);
-    if (error) { toast('Could not load history: ' + error.message); return; }
-    const pending = readOutbox().filter((r) => r.agentId === ME.id);
-    HIST = pending.concat((data || []).map(rowToRec)).sort((a, b) => b.start - a.start);
-    if (isOwner()) await refreshTeam(); else fillAgentFilters();
-  }
-  async function refreshTeam() {
-    if (!SB || !isOwner()) return;
-    const { data, error } = await SB.from('profiles').select('*').order('created_at', { ascending: true });
-    if (!error) TEAM = data || [];
-    fillAgentFilters();
-  }
-  function fillAgentFilters() {
-    const owner = isOwner();
-    document.querySelectorAll('.agentFilter').forEach((sel) => {
-      sel.hidden = !owner;
-      if (!owner) return;
-      const cur = sel.value;
-      sel.innerHTML = '<option value="">All agents</option>' + TEAM.map((p) => '<option value="' + p.id + '">' + esc(p.name || p.email) + (p.active ? '' : ' (off)') + '</option>').join('');
-      sel.value = TEAM.some((p) => p.id === cur) ? cur : '';
-    });
-    document.querySelectorAll('.ownerCol').forEach((el) => (el.hidden = false)); // everyone sees who handled each session
-  }
-  const accountName = (id) => { const p = TEAM.find((x) => x.id === id) || (ME && ME.id === id ? ME : null); return p ? (p.name || p.email) : ''; };
-  const agentLabel = (r) => {
-    const acc = accountName(r.agentId), person = (r.agent || '').trim();
-    if (!acc) return person || '—';
-    return person && person !== acc ? acc + ' · ' + person : acc;
-  };
-
-  const dur = (ms) => {
-    if (ms == null) return '—';
-    const t = Math.round(ms / 1000), m = Math.floor(t / 60), sec = t % 60;
-    return m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60) + ' min' : (m ? m + ' min ' : '') + sec + ' s';
-  };
-  const fmtDate = (t) => new Date(t).toLocaleString([], { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const badResult = (o) => /Reject|Not allowed/.test(o || '');
-
-  function historyRows() {
-    const q = $('histSearch').value.trim().toLowerCase();
-    const ag = isOwner() ? $('histAgent').value : '';
-    return HIST.filter((r) => (!ag || r.agentId === ag) && (!q ||
-      [r.client, r.label, r.code, r.outcome, r.device, agentLabel(r)].join(' ').toLowerCase().includes(q.replace(/-/g, '')) ||
-      pretty(r.code).toLowerCase().includes(q)));
-  }
-  function renderHistory() {
-    const owner = isOwner();
-    const rows = historyRows();
-    $('histClear').hidden = !owner;
-    $('histBody').innerHTML = rows.length ? rows.map((r) =>
-      '<tr><td>' + fmtDate(r.start) + '</td>' + '<td>' + esc(agentLabel(r)) + '</td>' +
-      '<td>' + esc(r.client || '—') + '</td><td style="font-family:ui-monospace,monospace">' + pretty(r.code) + '</td>' +
-      '<td>' + esc(r.device) + '</td><td>' + dur(r.durationMs) + '</td><td>' + (r.shared ? dur(r.sharedMs) : '—') + '</td>' +
-      '<td>' + dur(r.toScreenMs) + '</td><td>' + r.chat + '</td>' +
-      '<td class="' + (r.shared ? 'res-ok' : badResult(r.outcome) ? 'res-bad' : '') + '">' + esc(r.outcome) + '</td></tr>').join('')
-      : '<tr><td colspan="10" class="hint" style="padding:20px">No sessions yet. They appear here when a client disconnects.</td></tr>';
-  }
-  $('histSearch').addEventListener('input', renderHistory);
-  $('histAgent').addEventListener('change', renderHistory);
-  $('histExport').onclick = () => {
-    const h = historyRows();
-    if (!h.length) { toast('Nothing to export'); return; }
-    const head = ['Start', 'End', 'Agent', 'Client', 'Note', 'Code', 'Device', 'Duration (s)', 'Screen shared (s)', 'Time to screen (s)', 'Messages', 'Result'];
-    const sec = (v) => (v == null ? '' : Math.round(v / 1000));
-    const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const lines = [head.map(cell).join(';')].concat(h.map((r) => [fmtDate(r.start), fmtDate(r.end), agentLabel(r), r.client, r.label, pretty(r.code), r.device,
-      sec(r.durationMs), sec(r.sharedMs), sec(r.toScreenMs), r.chat, r.outcome].map(cell).join(';')));
-    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'screenlink-history-' + new Date().toISOString().slice(0, 10) + '.csv';
-    a.click();
-  };
-  $('histClear').onclick = async () => {
-    if (!isOwner() || !confirm('Delete the WHOLE team history permanently?')) return;
-    const { error } = await SB.from('session_log').delete().gte('id', 0);
-    if (error) { toast('Could not delete: ' + error.message); return; }
-    HIST = []; renderHistory(); toast('History deleted');
-  };
-
-  // ---------- statistics ----------
-  function renderStats() {
-    const now = Date.now(), day = 864e5;
-    const period = +$('statPeriod').value || 30;
-    const ag = isOwner() ? $('statAgent').value : '';
-    const all = HIST.filter((r) => !ag || r.agentId === ag);
-    const inP = all.filter((r) => r.start >= now - period * day);
-    const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-    const approved = inP.filter((r) => r.approved), shared = inP.filter((r) => r.shared);
-    const avg = (arr, f) => arr.length ? arr.reduce((a, r) => a + (f(r) || 0), 0) / arr.length : null;
-    const pct = (a, b) => (b ? Math.round((a / b) * 100) + '%' : '—');
-    const cards = [
-      [all.filter((r) => r.start >= startOfToday.getTime()).length, 'Sessions today'],
-      [inP.length, 'Sessions in period'],
-      [shared.length, 'Screens shared'],
-      [pct(shared.length, approved.length), 'Allowed clients who shared'],
-      [dur(avg(approved, (r) => r.durationMs)), 'Average session'],
-      [dur(avg(shared, (r) => r.sharedMs)), 'Average screen time'],
-      [dur(avg(shared.filter((r) => r.toScreenMs != null), (r) => r.toScreenMs)), 'Average time to screen'],
-      [inP.filter((r) => badResult(r.outcome)).length, 'Rejected / not allowed']
-    ];
-    $('statCards').innerHTML = cards.map((c) => '<div class="stat"><div class="v">' + c[0] + '</div><div class="l">' + c[1] + '</div></div>').join('');
-
-    // per agent (owner)
-    // one row per person: account + the name typed in "Your name" (many people can share one account)
-    const keyOf = (r) => r.agentId + '|' + agentLabel(r);
-    const keys = [...new Set((isOwner() && !ag ? TEAM.map((p) => p.id + '|' + (p.name || p.email)) : []).concat(inP.map(keyOf)))];
-    $('byAgentPanel').hidden = !keys.length || (!isOwner() && keys.length < 2);
-    if (keys.length) {
-      const rows = keys.map((k) => {
-        const id = k.split('|')[0], label = k.slice(id.length + 1);
-        const mine = inP.filter((r) => keyOf(r) === k), ap = mine.filter((r) => r.approved), sh = mine.filter((r) => r.shared);
-        const last = all.filter((r) => keyOf(r) === k).reduce((m, r) => Math.max(m, r.start), 0);
-        const p = TEAM.find((x) => x.id === id);
-        const isAcc = p && label === (p.name || p.email);
-        return { id, name: label || '—', off: isAcc && !p.active, owner: isAcc && p.role === 'owner',
-                 n: mine.length, sh: sh.length, rate: pct(sh.length, ap.length), avg: dur(avg(ap, (r) => r.durationMs)),
-                 screen: dur(sh.reduce((a, r) => a + (r.sharedMs || 0), 0)), toScreen: dur(avg(sh.filter((r) => r.toScreenMs != null), (r) => r.toScreenMs)),
-                 bad: mine.filter((r) => badResult(r.outcome)).length, last };
-      }).filter((r, i, arr) => r.n || !arr.some((o) => o !== r && o.id === r.id && o.n)) // hide an empty account row when its people have sessions
-        .sort((a, b) => b.n - a.n);
-      $('byAgent').innerHTML = '<thead><tr><th>Agent / person</th><th>Sessions</th><th>Screens shared</th><th>Share rate</th><th>Avg session</th><th>Total screen time</th><th>Avg time to screen</th><th>Rejected</th><th>Last session</th></tr></thead><tbody>' +
-        (rows.length ? rows.map((r) => '<tr><td>' + esc(r.name) + (r.owner ? '<span class="tag owner">owner</span>' : '') + (r.off ? '<span class="tag off">off</span>' : '') + '</td><td>' + r.n + '</td><td>' + r.sh + '</td><td>' + r.rate +
-          '</td><td>' + r.avg + '</td><td>' + r.screen + '</td><td>' + r.toScreen + '</td><td>' + r.bad + '</td><td>' + (r.last ? fmtDate(r.last) : '—') + '</td></tr>').join('')
-          : '<tr><td colspan="9" class="hint">No data yet.</td></tr>') + '</tbody>';
-    }
-
-    // sessions per day
-    const nDays = Math.min(period, 30);
-    const days = [];
-    for (let i = nDays - 1; i >= 0; i--) {
-      const d0 = startOfToday.getTime() - i * day;
-      const inDay = all.filter((r) => r.start >= d0 && r.start < d0 + day);
-      days.push({ label: new Date(d0).toLocaleDateString([], { day: '2-digit', month: '2-digit' }), n: inDay.length, sh: inDay.filter((r) => r.shared).length });
-    }
-    const max = Math.max(1, ...days.map((d) => d.n));
-    const W = 700, H = 200, bw = W / days.length, showLabel = (i) => days.length <= 14 || i % Math.ceil(days.length / 10) === 0 || i === days.length - 1;
-    $('statChart').previousElementSibling.textContent = 'Sessions per day — last ' + nDays + ' days';
-    $('statChart').innerHTML = '<svg viewBox="0 0 ' + W + ' ' + (H + 54) + '" style="width:100%;max-width:900px;display:block">' +
-      days.map((d, i) => {
-        const x = i * bw + bw * 0.15, w = bw * 0.7, hAll = (d.n / max) * H, hSh = (d.sh / max) * H;
-        return '<rect x="' + x + '" y="' + (H - hAll + 24) + '" width="' + w + '" height="' + hAll + '" rx="3" fill="var(--line)"/>' +
-          '<rect x="' + x + '" y="' + (H - hSh + 24) + '" width="' + w + '" height="' + hSh + '" rx="3" fill="var(--accent)"/>' +
-          (d.n ? '<text x="' + (x + w / 2) + '" y="' + (H - hAll + 18) + '" text-anchor="middle" font-size="12" fill="var(--ink)">' + d.n + '</text>' : '') +
-          (showLabel(i) ? '<text x="' + (x + w / 2) + '" y="' + (H + 44) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + d.label + '</text>' : '');
-      }).join('') + '</svg>' +
-      '<div class="hint"><span style="display:inline-block;width:10px;height:10px;background:var(--accent);border-radius:2px"></span> screen shared &nbsp; ' +
-      '<span style="display:inline-block;width:10px;height:10px;background:var(--line);border-radius:2px"></span> connected, no screen</div>';
-
-    // devices
-    const kinds = [['Computer', 'var(--accent)'], ['Android app', 'var(--ok)'], ['Phone browser', 'var(--warn)'], ['Unknown', 'var(--muted)']];
-    const total = inP.length;
-    $('statDevices').innerHTML = total
-      ? '<div class="devbar">' + kinds.map(([k, c]) => { const n = inP.filter((r) => r.device === k).length; return n ? '<div style="width:' + (n / total) * 100 + '%;background:' + c + '"></div>' : ''; }).join('') + '</div>' +
-        '<div class="row">' + kinds.map(([k, c]) => { const n = inP.filter((r) => r.device === k).length; return n ? '<span class="hint"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:' + c + '"></span> ' + k + ': ' + n + ' (' + pct(n, total) + ')</span>' : ''; }).join('') + '</div>'
-      : '<div class="hint">No sessions in this period yet.</div>';
-  }
-  $('statPeriod').addEventListener('change', renderStats);
-  $('statAgent').addEventListener('change', renderStats);
-  $('statRefresh').onclick = async () => { await refreshHistory(); renderStats(); };
-
-  // ---------- team (owner) ----------
-  function renderTeam() {
-    if (!isOwner()) return;
-    const count = (id) => HIST.filter((r) => r.agentId === id).length;
-    $('teamTable').innerHTML = '<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Sessions (12 months)</th><th>Status</th><th></th></tr></thead><tbody>' +
-      TEAM.map((p) => '<tr><td>' + esc(p.name || '—') + '</td><td>' + esc(p.email || '') + '</td><td>' + (p.role === 'owner' ? '<span class="tag owner">owner</span>' : 'agent') + '</td>' +
-        '<td>' + count(p.id) + '</td><td>' + (p.active ? '<span class="res-ok">active</span>' : '<span class="res-bad">turned off</span>') + '</td><td class="row">' +
-        '<button class="secondary sm" data-rename="' + p.id + '">Rename</button>' +
-        (p.id === ME.id ? '' : '<button class="secondary sm" data-role="' + p.id + '">' + (p.role === 'owner' ? 'Make agent' : 'Make admin') + '</button>' +
-          '<button class="' + (p.active ? 'danger' : 'primary') + ' sm" data-toggle="' + p.id + '">' + (p.active ? 'Turn off' : 'Turn on') + '</button>') +
-        '</td></tr>').join('') + '</tbody>';
-  }
-  $('teamTable').addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-toggle],[data-rename],[data-role]');
-    if (!t || !isOwner()) return;
-    const id = t.dataset.toggle || t.dataset.rename || t.dataset.role;
-    const p = TEAM.find((x) => x.id === id);
-    if (!p) return;
-    let patch;
-    if (t.dataset.role) {
-      const up = p.role !== 'owner';
-      if (!confirm(up ? 'Make ' + (p.name || p.email) + ' an admin? They will see ALL sessions and statistics and can manage the team.'
-                      : 'Make ' + (p.name || p.email) + ' a normal agent again?')) return;
-      patch = { role: up ? 'owner' : 'agent' };
-    } else if (t.dataset.toggle) {
-      if (p.active && !confirm('Turn off ' + (p.name || p.email) + '? They will not be able to use the panel.')) return;
-      patch = { active: !p.active };
-    } else {
-      const name = prompt('Name shown in statistics and to clients:', p.name || '');
-      if (name == null || !name.trim()) return;
-      patch = { name: name.trim().slice(0, 40) };
-    }
-    const { error } = await SB.from('profiles').update(patch).eq('id', id);
-    if (error) { toast('Could not save: ' + error.message); return; }
-    Object.assign(p, patch);
-    renderTeam(); fillAgentFilters();
-    toast('Saved');
-  });
-  $('teamRefresh').onclick = async () => { await refreshHistory(); renderTeam(); };
-
-  // ---------- tabs ----------
-  document.querySelector('.tabs').addEventListener('click', async (e) => {
-    const b = e.target.closest('[data-tab]');
-    if (!b) return;
-    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t === b));
-    ['live', 'history', 'stats', 'team'].forEach((n) => ($('pane-' + n).hidden = n !== b.dataset.tab));
-    if (b.dataset.tab === 'live') return;
-    if (b.dataset.tab === 'history') renderHistory();
-    if (b.dataset.tab === 'stats') renderStats();
-    if (b.dataset.tab === 'team') renderTeam();
-    await refreshHistory();
-    if (b.dataset.tab === 'history') renderHistory();
-    if (b.dataset.tab === 'stats') renderStats();
-    if (b.dataset.tab === 'team') renderTeam();
-  });
-
-  // ---------- sign in / out ----------
-  function gateMessage(text) { $('gErr').textContent = text; }
-  async function enter(user) {
-    const { data, error } = await SB.from('profiles').select('*').eq('id', user.id).single();
-    if (error || !data) { await SB.auth.signOut(); gateMessage('Your account is not set up yet. Ask your manager.'); return false; }
-    if (!data.active) { await SB.auth.signOut(); gateMessage('Your account is turned off. Ask your manager.'); return false; }
-    ME = data;
-    $('whoAmI').innerHTML = '<b>' + esc(ME.name || ME.email) + '</b>' + (isOwner() ? '<span class="tag owner">owner</span>' : '');
-    $('teamTab').hidden = !isOwner();
-    $('agentName').placeholder = 'Your name (e.g. Anna)';
-    $('gate').hidden = true;
-    flushOutbox();
-    refreshHistory();
-    startApp();
-    return true;
-  }
-  $('gateForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    gateMessage('');
-    $('gBtn').disabled = true; $('gBtn').textContent = 'Signing in…';
-    const { data, error } = await SB.auth.signInWithPassword({ email: $('gEmail').value.trim(), password: $('gPass').value });
-    $('gBtn').disabled = false; $('gBtn').textContent = 'Sign in';
-    if (error || !data || !data.user) { await new Promise((r) => setTimeout(r, 800)); gateMessage('Wrong email or password.'); $('gPass').value = ''; return; }
-    $('gPass').value = '';
-    await enter(data.user);
-  });
-  $('lockBtn').onclick = async () => {
-    sessions.forEach((s) => { if (s.log) { s.log.outcome = s.log.outcome || 'Agent signed out'; finishLog(s, 'Agent signed out'); } });
-    await new Promise((r) => setTimeout(r, 600)); // let the last session upload
-    try { if (SB) await SB.auth.signOut(); } catch {}
-    location.reload();
-  };
-
-  $('soundBtn').onclick = () => {
-    const v = $('remote');
-    v.muted = !v.muted;
-    $('soundBtn').textContent = v.muted ? 'Unmute' : 'Mute';
-  };
-  $('fsBtn').onclick = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if ($('stage').requestFullscreen) $('stage').requestFullscreen();
-  };
-  $('stage').addEventListener('contextmenu', (e) => e.preventDefault());
-  window.addEventListener('pagehide', () => {
-    sessions.forEach((s) => { if (s.log) { s.log.outcome = s.log.outcome || 'Panel closed'; finishLog(s, 'Panel closed'); } });
-  });
-  window.addEventListener('beforeunload', () => {
-    sessions.forEach((s) => { if (s.conn) { try { s.conn.send({ t: 'end' }); } catch {} } });
-  });
-
-  // ---------- start ----------
-  let started = false;
-  function startApp() {
-    if (started) return;
-    started = true;
-    loadSaved()
-      .filter((x) => isValidCode(x.code) && x.created + CODE_TTL_HOURS * 3600e3 > Date.now())
-      .forEach((x) => createSession(x.label, x.code, x.created, x.agent));
-    save();
-    setInterval(() => {
-      sessions.forEach((s) => { if (!s.conn && Date.now() > expiresAt(s)) { deleteSession(s); toast('Code ' + pretty(s.code) + ' expired'); } });
-      render();
-    }, 60e3);
-    setInterval(flushOutbox, 5 * 60e3);
-    render();
-  }
-
-  (async () => {
-    if (typeof Peer === 'undefined') {
-      document.body.innerHTML = '<div style="padding:40px;text-align:center">Could not load the page. Check your internet connection and reload.</div>';
-      return;
-    }
-    if (!SB) {
-      $('gateNote').innerHTML = '<b>Not set up yet.</b> Paste your Supabase Project URL and anon key into SUPABASE_URL and SUPABASE_ANON_KEY at the top of the script in this file.';
-      $('gateForm').querySelectorAll('input,button').forEach((el) => (el.disabled = true));
-      return;
-    }
-    const { data } = await SB.auth.getSession();
-    if (data && data.session && data.session.user) { if (await enter(data.session.user)) return; }
-    $('gEmail').focus();
-  })();
-</script>
+<script>(()=>{const _e="https://zwixxyaodkgzhrhfoyfy.supabase.co",Ne="sb_publishable_CLst5OfH2RxxJNueFUwhrA_8gXAoxhK",vt="screenlink-demo-7k2",yt={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"},...[]],iceTransportPolicy:"all"};async function wt(e){const t=i=>((i||"").match(/a=fingerprint:\S+ ([0-9A-F:]+)/i)||[])[1]||"";for(let i=0;i<40&&!(e&&e.localDescription&&e.remoteDescription);i++)await new Promise(s=>setTimeout(s,100));if(!e||!e.localDescription||!e.remoteDescription)return"";const n=[t(e.localDescription.sdp),t(e.remoteDescription.sdp)].map(i=>i.toUpperCase()).sort();if(!n[0]||!n[1])return"";const o=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(n.join("|")))),c=(o[0]<<24>>>0)+(o[1]<<16)+(o[2]<<8)+o[3],l=String(c%1e8).padStart(8,"0");return l.slice(0,4)+" "+l.slice(4)}const a=e=>document.getElementById(e),bt=a("overlay").innerHTML,p=new Map;let w=null;const kt={offline:"Offline — reconnecting",waiting:"Waiting for client",pending:"Wants to connect — check and allow",connected:"Client connected",sharing:"Sharing screen",taken:"Code open in another tab"};function St(){try{return JSON.parse(localStorage.getItem("sl-sessions")||"[]")}catch{return[]}}function le(){try{localStorage.setItem("sl-sessions",JSON.stringify([...p.values()].map(e=>({code:e.code,label:e.label,created:e.created,agent:e.agent||""}))))}catch{}}const de=()=>a("agentName").value.trim()||"Support";["meetLink","waNumber"].forEach(e=>{try{a(e).value=localStorage.getItem("sl-"+e)||""}catch{}a(e).addEventListener("change",()=>{try{localStorage.setItem("sl-"+e,a(e).value.trim())}catch{}p.forEach(t=>{t.conn&&t.conn.open&&t.approved&&t.conn.send(De(t))})})}),!a("meetLink").value&&!a("waNumber").value&&(a("phoneCard").open=!0);const De=e=>({t:"welcome",agent:e&&e.agent||de(),meet:a("meetLink").value.trim(),wa:a("waNumber").value.replace(/[^0-9]/g,"")});try{a("agentName").value=localStorage.getItem("sl-agent-name")||""}catch{}try{a("newAgent").value=localStorage.getItem("sl-new-agent")||localStorage.getItem("sl-agent-name")||""}catch{}a("agentShow").addEventListener("change",()=>v()),a("agentName").addEventListener("change",()=>{try{localStorage.setItem("sl-agent-name",a("agentName").value.trim())}catch{}});const Pe="ABCDEFGHJKMNPQRSTUVWXYZ23456789";function xt(){let e;do{const t=crypto.getRandomValues(new Uint8Array(10));e=Array.from(t,n=>Pe[n%Pe.length]).join("")}while(p.has(e));return e}const C=e=>e.slice(0,5)+"-"+e.slice(5),Ct=e=>/^[A-HJKMNP-Z2-9]{10}$/.test(e||""),Re=24,Oe=e=>e.created+Re*36e5;function Lt(e){const t=Oe(e)-Date.now();if(t<=0)return"expired";const n=Math.floor(t/36e5),o=Math.floor(t%36e5/6e4);return"expires in "+(n?n+"h ":"")+o+"m"}const he=e=>new URL("index.html",location.href).href+"#c="+C(e),f=e=>String(e).replace(/[&<>"']/g,t=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[t]);function h(e){a("toast").textContent=e,a("toast").classList.add("show"),clearTimeout(h.t),h.t=setTimeout(()=>a("toast").classList.remove("show"),1800)}async function ue(e){try{await navigator.clipboard.writeText(e)}catch{const t=document.createElement("textarea");t.value=e,document.body.appendChild(t),t.select(),document.execCommand("copy"),t.remove()}}function ge(e){try{const t=new(window.AudioContext||window.webkitAudioContext),n=t.createOscillator(),o=t.createGain();n.frequency.value=e||880,o.gain.value=.08,n.connect(o),o.connect(t.destination),n.start(),n.stop(t.currentTime+.15)}catch{}}const P={installed:!0,ip:""},fe=e=>!!e&&/PGRST20[25]|42P01|42883|schema cache|does not exist/i.test((e.code||"")+" "+(e.message||""));async function At(e){const t=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(e));return[...new Uint8Array(t)].map(n=>n.toString(16).padStart(2,"0")).join("")}async function Tt(e){if(!g||!m)return;e.hash=await At(e.code);const{error:t}=await g.from("active_codes").insert({code_hash:e.hash,code_hint:e.code.slice(-3),agent_name:e.agent||de(),client:e.label||""});!t||t.code==="23505"?e.reg=!0:fe(t)?(P.installed=!1,e.reg=!0):(e.reg=!1,h("Code "+C(e.code)+" is NOT active: "+t.message)),e.synced="",v()}function Mt(e){if(!g||!e.hash||!e.reg||!P.installed||e.deleted)return;const t=e.state+"|"+(e.clientName||e.label||"");t!==e.synced&&(e.synced=t,g.from("active_codes").update({status:e.state,client:e.clientName||e.label||""}).eq("code_hash",e.hash).then(()=>{},()=>{}))}function Et(e){!g||!e.hash||!P.installed||g.from("active_codes").update({closed:!0,closed_by:"agent"}).eq("code_hash",e.hash).then(()=>{},()=>{})}function He(e,t,n,o){const c={code:t||xt(),label:e||"",created:n||Date.now(),agent:o||"",state:"offline",peer:null,conn:null,call:null,stream:null,clientName:"",deleted:!1};return p.set(c.code,c),It(c),Tt(c),c}function It(e){const t=new Peer(vt+"-"+e.code,{config:yt});e.peer=t,t.on("open",()=>{e.conn||(e.state="waiting"),v()}),t.on("connection",n=>{if(e.conn&&e.conn.open){n.on("open",()=>{n.send({t:"busy"}),setTimeout(()=>n.close(),300)});return}e.conn=n,e.clientName=n.metadata&&n.metadata.name||"",e.approved=!1,e.secCode="",e.chat=[],e.unread=0,Ft(e),n.on("open",()=>{e.state="pending",v(),ge(660),h((e.clientName||e.label||"A client")+" wants to connect"+(e.agent?" to "+e.agent:"")+" (code "+C(e.code)+")"),wt(n.peerConnection).then(o=>{e.conn===n&&(e.secCode=o,v())}),setTimeout(()=>{e.conn===n&&!e.approved&&qe(e,"timeout")},18e4)}),n.on("data",o=>{!o||typeof o!="object"||(o.t==="hello"&&(e.clientName=o.name||e.clientName,e.mobile=!!o.mobile,e.log&&(e.log.client=e.clientName||e.label||"",e.log.device=o.app==="android"?"Android app":o.mobile?"Phone browser":"Computer"),v(),e.mobile&&h((e.clientName||"The client")+" is on a phone — they cannot share the screen")),e.approved&&(o.t==="stopped"&&(me(e),e.state="connected",v()),o.t==="surface"&&(e.surface=o.v,v()),o.t==="chat"&&typeof o.text=="string"&&o.text.trim()&&(Je(e,"client",o.text),ge(520),w!==e.code&&!(w&&p.get(w)&&p.get(w).stream)&&(w=e.code),h((e.clientName||"Client")+": "+o.text.slice(0,70)),Wt(),v())))}),n.on("close",()=>{e.conn===n&&(e.conn=null,me(e),ae(e,"Client left"),e.deleted||(e.state=t.open?"waiting":"offline",v(),h("Client left session "+C(e.code))))})}),t.on("call",n=>{if(!e.approved||!e.conn||n.peer!==e.conn.peer){try{n.close()}catch{}return}if(e.call)try{e.call.close()}catch{}e.call=n,e.ice="new",n.answer(),Nt(e,n),n.on("stream",o=>{if(e.call!==n)return;e.stream=o,e.state="sharing",e.log&&(e.log.firstShareAt||(e.log.firstShareAt=Date.now()),e.log.shareStart=Date.now());const c=w&&p.get(w);(!c||!c.stream)&&(w=e.code),v(),ge(880),h((e.clientName||e.label||"Client")+" is sharing the screen"+(e.agent?" with "+e.agent:""))}),n.on("close",()=>{e.call===n&&(me(e),e.conn&&(e.state="connected"),v())})}),t.on("disconnected",()=>{e.deleted||t.destroyed||(e.state=e.conn?e.state:"offline",v(),setTimeout(()=>{t.destroyed||t.reconnect()},1e3))}),t.on("error",n=>{n.type==="unavailable-id"?(e.state="taken",v()):["network","server-error","socket-error","socket-closed"].includes(n.type)&&(e.state="offline",v())})}function _t(e){!e.conn||e.approved||(e.approved=!0,e.state="connected",e.log&&(e.log.approvedAt=Date.now()),e.conn.send(De(e)),v())}function qe(e,t){if(!e.conn)return;const n=e.conn;e.log&&!e.log.outcome&&(e.log.outcome=t==="timeout"?"Not allowed in time":"Rejected");try{n.send({t:"rejected",why:t||""})}catch{}setTimeout(()=>{try{n.close()}catch{}},300),h("Connection rejected")}function me(e){e.log&&e.log.shareStart&&(e.log.sharedMs+=Date.now()-e.log.shareStart,e.log.shareStart=null),e.call=null,e.stream=null,e.ice="",e.surface=""}const pe={monitor:"entire screen",window:"one window only",browser:"one browser tab only"};function Nt(e,t){const n=o=>{const c=t.peerConnection;if(!c){o<20&&setTimeout(()=>n(o+1),150);return}const l=()=>{e.call===t&&(e.ice=c.iceConnectionState,v())};c.addEventListener("iceconnectionstatechange",l),l(),setTimeout(()=>{e.call===t&&!["connected","completed"].includes(c.iceConnectionState)&&(e.ice="failed",v())},15e3)};n(0)}const je=e=>["connected","completed"].includes(e.ice);function Dt(e){if(e.log&&!e.log.outcome&&(e.log.outcome=e.log.firstShareAt?"Completed":"Ended by agent"),e.conn)try{e.conn.send({t:"end"})}catch{}setTimeout(()=>{if(e.call)try{e.call.close()}catch{}if(e.conn)try{e.conn.close()}catch{}},200)}function R(e,t){t||Et(e),e.deleted=!0,Dt(e),setTimeout(()=>{try{e.peer.destroy()}catch{}},400),p.delete(e.code),w===e.code&&(w=null),le(),v()}let Be="";function Pt(e){const t=new Date,n=(e.agent||de())+" · "+(m&&(m.email||m.name)||"")+" · "+t.toLocaleDateString()+" "+t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});n!==Be&&(Be=n,a("wm").innerHTML=Array.from({length:24},()=>"<span>"+f(n)+"</span>").join(""))}function v(){const e=a("list"),t=[...p.values()].sort((i,s)=>s.created-i.created),n=[...new Set(t.map(i=>i.agent).filter(Boolean))].sort(),o=a("agentShow");o.value&&!n.includes(o.value)&&(o.value="");const c=o.value;o.hidden=n.length<2,o.innerHTML='<option value="">All agents ('+t.length+")</option>"+n.map(i=>'<option value="'+f(i)+'"'+(i===c?" selected":"")+">"+f(i)+" ("+t.filter(s=>s.agent===i).length+")</option>").join("");const l=c?t.filter(i=>i.agent===c):t;l.length?(t.forEach(Mt),e.innerHTML=l.map(i=>{const s=i.clientName||i.label||"Client";let k=i.state==="connected"||i.state==="sharing"?(i.state==="sharing"?"Sharing: ":"Connected: ")+f(s):kt[i.state];return i.state==="pending"&&(k=f(s)+" wants to connect"),i.state==="connected"&&i.mobile&&(k=f(s)+" is on a phone — cannot share"),i.state==="sharing"&&(i.surface==="window"||i.surface==="browser")&&(k=f(s)+" shares "+pe[i.surface]),i.state==="sharing"&&i.ice==="failed"?k="Video blocked by network":i.state==="sharing"&&!je(i)&&(k="Connecting video: "+f(s)),'<div class="card session'+(w===i.code?" selected":"")+'"><div class="top"><div>'+(i.agent?'<div class="agent-tag" title="Agent who handles this client">Agent: '+f(i.agent)+"</div>":"")+'<div class="label">'+f(i.label||"Client session")+(i.unread?'<span class="badge">'+i.unread+"</span>":"")+'</div><div class="code">'+C(i.code)+'</div><div class="hint" style="margin:-4px 0 6px">'+(i.conn?"in use":Lt(i))+" · one session only</div>"+(i.reg===!1?'<div class="unreg">Not active — the client cannot connect. Delete it and create a new code.</div>':"")+'</div><button class="ghost" title="Delete session" data-act="delete" data-code="'+i.code+'">✕</button></div><span class="pill s-'+i.state+'"><span class="dot"></span>'+k+"</span>"+(i.stream?'<video data-code="'+i.code+'" data-act="view" autoplay muted playsinline></video>':"")+(i.conn&&i.secCode?'<div class="sec">Security code: <b>'+i.secCode+"</b><br><span>Ask the client to read the code on their screen. Different code = do not continue.</span></div>":"")+'<div class="row actions">'+(i.state==="pending"?'<button class="primary sm" data-act="allow" data-code="'+i.code+'">Allow</button><button class="danger sm" data-act="reject" data-code="'+i.code+'">Reject</button>':"")+'<button class="secondary sm" data-act="link" data-code="'+i.code+'">Copy link</button><button class="secondary sm" data-act="qr" data-code="'+i.code+'" title="QR code for the client phone">QR</button>'+(i.state==="connected"?'<button class="primary sm" data-act="ask" data-code="'+i.code+'">Ask to share</button>':"")+(i.state==="sharing"?'<button class="primary sm" data-act="view" data-code="'+i.code+'">View</button>':"")+(i.conn&&i.approved&&w!==i.code?'<button class="secondary sm" data-act="view" data-code="'+i.code+'">Chat</button>':"")+(i.conn?'<button class="secondary sm" data-act="end" data-code="'+i.code+'">End &amp; close code</button>':"")+"</div></div>"}).join(""),e.querySelectorAll("video[data-code]").forEach(i=>{const s=p.get(i.dataset.code);s&&s.stream&&(i.srcObject=s.stream,i.play().catch(()=>{}))})):e.innerHTML='<div class="empty">No sessions yet.<br>Create a code for your first client.</div>',Rt(),Ze()}function Rt(){const e=w&&p.get(w),t=a("remote");a("zoomBox").hidden=!(e&&e.stream),e&&e.stream?(t.srcObject!==e.stream&&(L&&te(!1),t.srcObject=e.stream,t.play().catch(()=>{}),G()),e.ice==="failed"||e.ice==="disconnected"?(a("overlay").hidden=!1,a("overlay").innerHTML='<div><div style="font-size:16px;color:#fff;font-weight:600">The video cannot get through</div><p style="color:#aab2c0;max-width:460px;margin:10px auto 0">The client is sharing, but your network or theirs blocks direct connections. Add a TURN server in the settings at the top of admin.html and index.html, or ask the client to try another network (for example, a phone hotspot).</p></div>'):je(e)?a("overlay").hidden=!0:(a("overlay").hidden=!1,a("overlay").innerHTML='<div><div class="spin"></div>Connecting video…</div>'),a("viewTitle").textContent="Viewing: "+(e.clientName||e.label||"Client")+(e.agent?" · agent "+e.agent:"")+" · code "+C(e.code)+(pe[e.surface]?" · "+pe[e.surface]:""),a("soundBtn").hidden=!e.stream.getAudioTracks().length,Pt(e)):(t.srcObject&&G(),be(!1),L&&te(!1),t.srcObject=null,a("overlay").innerHTML=bt,a("overlay").hidden=!1,a("viewTitle").textContent=e?"Session "+C(e.code)+" — not sharing yet":"No screen selected",a("soundBtn").hidden=!0)}a("newForm").addEventListener("submit",e=>{e.preventDefault();const t=a("newAgent").value.trim();if(!t){a("newAgent").focus(),h("Type the agent name first — so everyone knows who handles this client");return}try{localStorage.setItem("sl-new-agent",t)}catch{}const n=He(a("newLabel").value.trim(),null,null,t);a("newLabel").value="",le(),v(),ue(he(n.code)),h("Code "+C(n.code)+" created — link copied")}),a("list").addEventListener("click",e=>{const t=e.target.closest("[data-act]");if(!t)return;const n=p.get(t.dataset.code);if(!n)return;const o=t.dataset.act;o==="link"&&(ue(he(n.code)),h("Link copied")),o==="qr"&&Ht(n),o==="allow"&&(_t(n),h("Client allowed")),o==="reject"&&qe(n,"agent"),o==="ask"&&n.conn&&(n.conn.send({t:"request"}),h("Request sent to the client")),o==="view"&&(w=n.code,v()),o==="end"&&(R(n),h("Session ended — code "+C(n.code)+" no longer works")),o==="delete"&&confirm("Delete session "+C(n.code)+"? The code will stop working.")&&R(n)}),a("wipeBtn").onclick=()=>{if(confirm("Close ALL codes and delete everything this panel saved in this browser?")){[...p.values()].forEach(e=>R(e));try{Object.keys(localStorage).filter(e=>e.startsWith("sl-")).forEach(e=>localStorage.removeItem(e))}catch{}["agentName","meetLink","waNumber"].forEach(e=>a(e).value=""),h("All codes closed, data wiped")}};function Ot(e,t){try{const n=qrcode(0,"M");return n.addData(e),n.make(),n.createSvgTag({cellSize:t||5,margin:2,scalable:!0})}catch{return""}}let ve="";function Ht(e){ve=he(e.code);const t=Ot(ve,6);a("qrImg").innerHTML=t||'<div class="hint">QR could not load. Use Copy link instead.</div>',a("qrCode").textContent=(e.label?e.label+" · ":"")+C(e.code),a("qrModal").hidden=!1}a("qrClose").onclick=()=>a("qrModal").hidden=!0,a("qrModal").addEventListener("click",e=>{e.target===a("qrModal")&&(a("qrModal").hidden=!0)}),a("qrCopy").onclick=()=>{ue(ve),h("Link copied")};const d={k:1,x:0,y:0};let N=!1,I=null,ye=0,z=null;const b=a("stage");function we(){a("remote").style.transform="translate("+d.x+"px,"+d.y+"px) scale("+d.k+")",a("zoomVal").textContent=Math.round(d.k*100)+"%",b.classList.toggle("zoomed",d.k>1),b.classList.toggle("can-zoom",d.k===1&&!!a("remote").srcObject)}function Ue(){const e=b.getBoundingClientRect();d.x=Math.min(0,Math.max(e.width-e.width*d.k,d.x)),d.y=Math.min(0,Math.max(e.height-e.height*d.k,d.y))}function $(e,t,n){const o=Math.min(6,Math.max(1,d.k*e)),c=o/d.k;d.x=t-(t-d.x)*c,d.y=n-(n-d.y)*c,d.k=o,d.k===1&&(d.x=0,d.y=0),Ue(),we()}function G(){d.k=1,d.x=0,d.y=0,we()}const V=()=>!!a("remote").srcObject,We=()=>{const e=b.getBoundingClientRect();return[e.width/2,e.height/2]};a("zoomIn").onclick=()=>$(1.4,...We()),a("zoomOut").onclick=()=>$(1/1.4,...We()),a("zoomReset").onclick=G,b.addEventListener("wheel",e=>{if(!V())return;e.preventDefault();const t=b.getBoundingClientRect();$(e.deltaY<0?1.15:1/1.15,e.clientX-t.left,e.clientY-t.top)},{passive:!1}),b.addEventListener("dblclick",e=>{if(!V()||L)return;const t=b.getBoundingClientRect();d.k>1?G():$(2.5,e.clientX-t.left,e.clientY-t.top)}),b.addEventListener("pointerdown",e=>{if(L){X={x:e.clientX,y:e.clientY};return}!V()||d.k===1||(z={x:e.clientX-d.x,y:e.clientY-d.y},b.classList.add("drag"),b.setPointerCapture(e.pointerId))}),b.addEventListener("pointermove",e=>{const t=b.getBoundingClientRect();if(I={x:e.clientX-t.left,y:e.clientY-t.top},L&&performance.now()-Ye>60){Ye=performance.now();const n=ze(I);ee(n?{t:"ptr",x:n.x,y:n.y}:{t:"ptr",hide:1})}z&&(d.x=e.clientX-z.x,d.y=e.clientY-z.y,Ue(),we())});const Fe=()=>{z=null,b.classList.remove("drag")};b.addEventListener("pointerup",e=>{if(L&&X&&Math.hypot(e.clientX-X.x,e.clientY-X.y)<6){const t=ze(I);t&&(ee({t:"mark",x:t.x,y:t.y}),jt(I))}X=null,Fe()}),b.addEventListener("pointercancel",Fe),b.addEventListener("pointerleave",()=>{I=null,L&&ee({t:"ptr",hide:1})});let L=!1,Ye=0,X=null;function ze(e){const t=a("remote");if(!e||!t.videoWidth)return null;const n=b.getBoundingClientRect(),o=(e.x-d.x)/d.k,c=(e.y-d.y)/d.k,l=Math.min(n.width/t.videoWidth,n.height/t.videoHeight),i=(n.width-t.videoWidth*l)/2,s=(n.height-t.videoHeight*l)/2,k=(o-i)/(t.videoWidth*l),T=(c-s)/(t.videoHeight*l);return k<0||T<0||k>1||T>1?null:{x:Math.round(k*1e4)/1e4,y:Math.round(T*1e4)/1e4}}function qt(){const e=w&&p.get(w);return e&&e.conn&&e.approved&&e.stream?e:null}function ee(e){const t=qt();if(t)try{t.conn.send(e)}catch{}}function jt(e){const t=document.createElement("div");t.className="mark",t.style.left=e.x+"px",t.style.top=e.y+"px",b.appendChild(t),setTimeout(()=>t.remove(),4e3)}function te(e){const t=L;L=!!e&&V(),a("ptrBtn").classList.toggle("on-btn",L),b.classList.toggle("ptr-on",L),t&&!L&&ee({t:"ptr",hide:1}),L&&!t&&(N&&be(!1),h("Pointer on: move the mouse to show, click to mark the spot"))}a("ptrBtn").onclick=()=>te(!L);function be(e){N=e&&V(),N&&L&&te(!1),a("lensBtn").classList.toggle("on-btn",N),b.classList.toggle("lens-on",N),a("lens").style.display="none",cancelAnimationFrame(ye),N&&(ye=requestAnimationFrame(Ve))}a("lensBtn").onclick=()=>be(!N);function Ve(){if(!N)return;ye=requestAnimationFrame(Ve);const e=a("lens"),t=a("remote");if(!I||!t.videoWidth){e.style.display="none";return}const n=b.getBoundingClientRect(),o=(I.x-d.x)/d.k,c=(I.y-d.y)/d.k,l=Math.min(n.width/t.videoWidth,n.height/t.videoHeight),i=(n.width-t.videoWidth*l)/2,s=(n.height-t.videoHeight*l)/2,k=(o-i)/l,T=(c-s)/l;if(k<0||T<0||k>t.videoWidth||T>t.videoHeight){e.style.display="none";return}const Y=220/(l*d.k*2.5),M=e.getContext("2d");M.clearRect(0,0,440,440),M.save(),M.beginPath(),M.arc(220,220,220,0,Math.PI*2),M.clip(),M.fillStyle="#000",M.fillRect(0,0,440,440),M.drawImage(t,k-Y/2,T-Y/2,Y,Y,0,0,440,440),M.restore(),e.style.left=I.x-110+"px",e.style.top=I.y-110+"px",e.style.display="block"}const Xe=["Please share your entire screen.","Please open Settings.","Scroll down a little, please.","Please wait a moment.","Thank you! You can stop sharing now."];a("quick").innerHTML=Xe.map((e,t)=>'<button type="button" class="secondary" data-q="'+t+'">'+f(e)+"</button>").join(""),a("quick").addEventListener("click",e=>{const t=e.target.closest("[data-q]");t&&Ke(Xe[+t.dataset.q])});const Bt=e=>new Date(e).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),Ut=e=>f(e).replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]]/gi,t=>'<a href="'+t+'" target="_blank" rel="noopener noreferrer nofollow">'+t+"</a>");function Je(e,t,n){e.chat=e.chat||[],e.chat.push({from:t,text:String(n).slice(0,1e3),ts:Date.now()}),t==="client"&&w!==e.code&&(e.unread=(e.unread||0)+1),e.log&&e.log.chat++}function Ke(e){const t=w&&p.get(w);if(e=String(e||"").trim(),!(!t||!t.conn||!t.approved||!e)){try{t.conn.send({t:"chat",text:e})}catch{return}Je(t,"agent",e),Ze()}}a("chatForm").addEventListener("submit",e=>{e.preventDefault(),Ke(a("chatInput").value),a("chatInput").value="",a("chatInput").focus()});let Qe=-1,ke="";function Ze(){const e=w&&p.get(w),t=!!(e&&e.conn&&e.approved);if(a("chatInput").disabled=a("chatSend").disabled=!t,a("quick").querySelectorAll("button").forEach(o=>o.disabled=!t),!e){a("chatHead").textContent="Chat",a("msgs").innerHTML='<div class="hint">Select a connected client to chat.</div>',ke="";return}e.unread=0,a("chatHead").textContent="Chat with "+(e.clientName||e.label||"client")+(e.agent?" · agent "+e.agent:"")+(t?"":" (not connected)");const n=e.chat||[];n.length===Qe&&ke===e.code||(Qe=n.length,ke=e.code,a("msgs").innerHTML=n.length?n.map(o=>'<div class="msg '+(o.from==="agent"?"me":"them")+'">'+Ut(o.text)+"<small>"+Bt(o.ts)+"</small></div>").join(""):'<div class="hint">'+(t?"No messages yet. Write to the client or use a quick phrase.":"Allow the client first.")+"</div>",a("msgs").scrollTop=a("msgs").scrollHeight)}let ne=0;function Wt(){if(!document.hidden||ne)return;const e=document.title;let t=!1;ne=setInterval(()=>{document.title=(t=!t)?"● New message":e},1e3);const n=()=>{document.hidden||(clearInterval(ne),ne=0,document.title=e,document.removeEventListener("visibilitychange",n))};document.addEventListener("visibilitychange",n)}const g=_e&&Ne&&window.supabase?window.supabase.createClient(_e,Ne):null;let m=null,j=[],D=[];const A=()=>!!(m&&m.role==="owner"),$e="sl-outbox";function Ft(e){e.log={agent:e.agent||"",code:e.code,label:e.label||"",client:e.clientName||e.label||"",device:"Unknown",connectedAt:Date.now(),approvedAt:null,firstShareAt:null,shareStart:null,sharedMs:0,chat:0,outcome:null}}function ae(e,t){const n=e.log;if(!n)return;e.log=null,n.shareStart&&(n.sharedMs+=Date.now()-n.shareStart,n.shareStart=null);const o=Date.now(),c={start:n.connectedAt,end:o,client:n.client||n.label,label:n.label,code:n.code,device:n.device,durationMs:o-n.connectedAt,sharedMs:n.sharedMs,toScreenMs:n.firstShareAt?Math.max(0,n.firstShareAt-n.connectedAt):null,approved:!!n.approvedAt,shared:!!n.firstShareAt,chat:n.chat,outcome:n.outcome||(n.firstShareAt?"Completed":n.approvedAt?t:"Left before allowed"),agentId:m&&m.id,agent:n.agent||a("agentName").value.trim()||m&&(m.name||m.email)||""};j.unshift(c),zt(c),a("pane-history").hidden||U(),a("pane-stats").hidden||W()}const Se=e=>e==null?null:Math.round(e/1e3),Ge=e=>({agent_name:e.agent,client:e.client,note:e.label,code:e.code,device:e.device,started_at:new Date(e.start).toISOString(),ended_at:new Date(e.end).toISOString(),duration_s:Se(e.durationMs),shared_s:Se(e.sharedMs),to_screen_s:Se(e.toScreenMs),messages:e.chat,approved:e.approved,shared:e.shared,outcome:e.outcome}),xe=e=>e==null?null:e*1e3,Yt=e=>({start:Date.parse(e.started_at),end:Date.parse(e.ended_at),client:e.client,label:e.note,code:e.code||"",device:e.device||"Unknown",durationMs:xe(e.duration_s),sharedMs:xe(e.shared_s),toScreenMs:xe(e.to_screen_s),approved:!!e.approved,shared:!!e.shared,chat:e.messages||0,outcome:e.outcome||"",agentId:e.agent_id,agent:e.agent_name||""}),J=()=>{try{return JSON.parse(localStorage.getItem($e)||"[]")}catch{return[]}},Ce=e=>{try{localStorage.setItem($e,JSON.stringify(e.slice(-500)))}catch{}};async function zt(e){if(!g||!m){Ce(J().concat([e]));return}const{error:t}=await g.from("session_log").insert(Ge(e));t?(Ce(J().concat([e])),h("Not saved to the team history yet ("+(t.message||"network")+"). Will retry automatically."),console.warn("ScreenLink: history upload failed",t)):h("Session saved to history: "+(e.client||"client")+" · "+_(e.durationMs))}async function et(){const e=J().filter(n=>!n.agentId||m&&n.agentId===m.id);if(!g||!m||!e.length)return;const{error:t}=await g.from("session_log").insert(e.map(Ge));t||Ce(J().filter(n=>!e.includes(n)))}async function oe(){if(!g||!m)return;const e=new Date(Date.now()-366*864e5).toISOString(),{data:t,error:n}=await g.from("session_log").select("*").gte("started_at",e).order("started_at",{ascending:!1}).limit(5e3);if(n){h("Could not load history: "+n.message);return}j=J().filter(c=>c.agentId===m.id).concat((t||[]).map(Yt)).sort((c,l)=>l.start-c.start),A()?await tt():Le()}async function tt(){if(!g||!A())return;const{data:e,error:t}=await g.from("profiles").select("*").order("created_at",{ascending:!0});t||(D=e||[]),Le()}function Le(){const e=A();document.querySelectorAll(".agentFilter").forEach(t=>{if(t.hidden=!e,!e)return;const n=t.value;t.innerHTML='<option value="">All agents</option>'+D.map(o=>'<option value="'+o.id+'">'+f(o.name||o.email)+(o.active?"":" (off)")+"</option>").join(""),t.value=D.some(o=>o.id===n)?n:""}),document.querySelectorAll(".ownerCol").forEach(t=>t.hidden=!1)}const nt=e=>{const t=D.find(n=>n.id===e)||(m&&m.id===e?m:null);return t?t.name||t.email:""},K=e=>{const t=nt(e.agentId),n=(e.agent||"").trim();return t?n&&n!==t?t+" · "+n:t:n||"—"},_=e=>{if(e==null)return"—";const t=Math.round(e/1e3),n=Math.floor(t/60),o=t%60;return n>=60?Math.floor(n/60)+" h "+n%60+" min":(n?n+" min ":"")+o+" s"},B=e=>new Date(e).toLocaleString([],{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}),Ae=e=>/Reject|Not allowed/.test(e||"");function at(){const e=a("histSearch").value.trim().toLowerCase(),t=A()?a("histAgent").value:"";return j.filter(n=>(!t||n.agentId===t)&&(!e||[n.client,n.label,n.code,n.outcome,n.device,K(n)].join(" ").toLowerCase().includes(e.replace(/-/g,""))||C(n.code).toLowerCase().includes(e)))}function U(){const e=A(),t=at();a("histClear").hidden=!e,a("histBody").innerHTML=t.length?t.map(n=>"<tr><td>"+B(n.start)+"</td><td>"+f(K(n))+"</td><td>"+f(n.client||"—")+'</td><td style="font-family:ui-monospace,monospace">'+C(n.code)+"</td><td>"+f(n.device)+"</td><td>"+_(n.durationMs)+"</td><td>"+(n.shared?_(n.sharedMs):"—")+"</td><td>"+_(n.toScreenMs)+"</td><td>"+n.chat+'</td><td class="'+(n.shared?"res-ok":Ae(n.outcome)?"res-bad":"")+'">'+f(n.outcome)+"</td></tr>").join(""):'<tr><td colspan="10" class="hint" style="padding:20px">No sessions yet. They appear here when a client disconnects.</td></tr>'}a("histSearch").addEventListener("input",U),a("histAgent").addEventListener("change",U),a("histExport").onclick=()=>{const e=at();if(!e.length){h("Nothing to export");return}const t=["Start","End","Agent","Client","Note","Code","Device","Duration (s)","Screen shared (s)","Time to screen (s)","Messages","Result"],n=s=>s==null?"":Math.round(s/1e3),o=s=>'"'+String(s??"").replace(/"/g,'""')+'"',c=[t.map(o).join(";")].concat(e.map(s=>[B(s.start),B(s.end),K(s),s.client,s.label,C(s.code),s.device,n(s.durationMs),n(s.sharedMs),n(s.toScreenMs),s.chat,s.outcome].map(o).join(";"))),l=new Blob(["\uFEFF"+c.join(`\r
+`)],{type:"text/csv;charset=utf-8"}),i=document.createElement("a");i.href=URL.createObjectURL(l),i.download="screenlink-history-"+new Date().toISOString().slice(0,10)+".csv",i.click()},a("histClear").onclick=async()=>{if(!A()||!confirm("Delete the WHOLE team history permanently?"))return;const{error:e}=await g.from("session_log").delete().gte("id",0);if(e){h("Could not delete: "+e.message);return}j=[],U(),h("History deleted")};function W(){const e=Date.now(),t=864e5,n=+a("statPeriod").value||30,o=A()?a("statAgent").value:"",c=j.filter(r=>!o||r.agentId===o),l=c.filter(r=>r.start>=e-n*t),i=new Date;i.setHours(0,0,0,0);const s=l.filter(r=>r.approved),k=l.filter(r=>r.shared),T=(r,u)=>r.length?r.reduce((y,x)=>y+(u(x)||0),0)/r.length:null,se=(r,u)=>u?Math.round(r/u*100)+"%":"—",Y=[[c.filter(r=>r.start>=i.getTime()).length,"Sessions today"],[l.length,"Sessions in period"],[k.length,"Screens shared"],[se(k.length,s.length),"Allowed clients who shared"],[_(T(s,r=>r.durationMs)),"Average session"],[_(T(k,r=>r.sharedMs)),"Average screen time"],[_(T(k.filter(r=>r.toScreenMs!=null),r=>r.toScreenMs)),"Average time to screen"],[l.filter(r=>Ae(r.outcome)).length,"Rejected / not allowed"]];a("statCards").innerHTML=Y.map(r=>'<div class="stat"><div class="v">'+r[0]+'</div><div class="l">'+r[1]+"</div></div>").join("");const M=r=>r.agentId+"|"+K(r),ce=[...new Set((A()&&!o?D.map(r=>r.id+"|"+(r.name||r.email)):[]).concat(l.map(M)))];if(a("byAgentPanel").hidden=!ce.length||!A()&&ce.length<2,ce.length){const r=ce.map(u=>{const y=u.split("|")[0],x=u.slice(y.length+1),E=l.filter(S=>M(S)===u),Q=E.filter(S=>S.approved),re=E.filter(S=>S.shared),en=c.filter(S=>M(S)===u).reduce((S,Ie)=>Math.max(S,Ie.start),0),Z=D.find(S=>S.id===y),pt=Z&&x===(Z.name||Z.email);return{id:y,name:x||"—",off:pt&&!Z.active,owner:pt&&Z.role==="owner",n:E.length,sh:re.length,rate:se(re.length,Q.length),avg:_(T(Q,S=>S.durationMs)),screen:_(re.reduce((S,Ie)=>S+(Ie.sharedMs||0),0)),toScreen:_(T(re.filter(S=>S.toScreenMs!=null),S=>S.toScreenMs)),bad:E.filter(S=>Ae(S.outcome)).length,last:en}}).filter((u,y,x)=>u.n||!x.some(E=>E!==u&&E.id===u.id&&E.n)).sort((u,y)=>y.n-u.n);a("byAgent").innerHTML="<thead><tr><th>Agent / person</th><th>Sessions</th><th>Screens shared</th><th>Share rate</th><th>Avg session</th><th>Total screen time</th><th>Avg time to screen</th><th>Rejected</th><th>Last session</th></tr></thead><tbody>"+(r.length?r.map(u=>"<tr><td>"+f(u.name)+(u.owner?'<span class="tag owner">owner</span>':"")+(u.off?'<span class="tag off">off</span>':"")+"</td><td>"+u.n+"</td><td>"+u.sh+"</td><td>"+u.rate+"</td><td>"+u.avg+"</td><td>"+u.screen+"</td><td>"+u.toScreen+"</td><td>"+u.bad+"</td><td>"+(u.last?B(u.last):"—")+"</td></tr>").join(""):'<tr><td colspan="9" class="hint">No data yet.</td></tr>')+"</tbody>"}const ut=Math.min(n,30),H=[];for(let r=ut-1;r>=0;r--){const u=i.getTime()-r*t,y=c.filter(x=>x.start>=u&&x.start<u+t);H.push({label:new Date(u).toLocaleDateString([],{day:"2-digit",month:"2-digit"}),n:y.length,sh:y.filter(x=>x.shared).length})}const gt=Math.max(1,...H.map(r=>r.n)),ft=700,q=200,Me=ft/H.length,Gt=r=>H.length<=14||r%Math.ceil(H.length/10)===0||r===H.length-1;a("statChart").previousElementSibling.textContent="Sessions per day — last "+ut+" days",a("statChart").innerHTML='<svg viewBox="0 0 '+ft+" "+(q+54)+'" style="width:100%;max-width:900px;display:block">'+H.map((r,u)=>{const y=u*Me+Me*.15,x=Me*.7,E=r.n/gt*q,Q=r.sh/gt*q;return'<rect x="'+y+'" y="'+(q-E+24)+'" width="'+x+'" height="'+E+'" rx="3" fill="var(--line)"/><rect x="'+y+'" y="'+(q-Q+24)+'" width="'+x+'" height="'+Q+'" rx="3" fill="var(--accent)"/>'+(r.n?'<text x="'+(y+x/2)+'" y="'+(q-E+18)+'" text-anchor="middle" font-size="12" fill="var(--ink)">'+r.n+"</text>":"")+(Gt(u)?'<text x="'+(y+x/2)+'" y="'+(q+44)+'" text-anchor="middle" font-size="11" fill="var(--muted)">'+r.label+"</text>":"")}).join("")+'</svg><div class="hint"><span style="display:inline-block;width:10px;height:10px;background:var(--accent);border-radius:2px"></span> screen shared &nbsp; <span style="display:inline-block;width:10px;height:10px;background:var(--line);border-radius:2px"></span> connected, no screen</div>';const mt=[["Computer","var(--accent)"],["Android app","var(--ok)"],["Phone browser","var(--warn)"],["Unknown","var(--muted)"]],Ee=l.length;a("statDevices").innerHTML=Ee?'<div class="devbar">'+mt.map(([r,u])=>{const y=l.filter(x=>x.device===r).length;return y?'<div style="width:'+y/Ee*100+"%;background:"+u+'"></div>':""}).join("")+'</div><div class="row">'+mt.map(([r,u])=>{const y=l.filter(x=>x.device===r).length;return y?'<span class="hint"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:'+u+'"></span> '+r+": "+y+" ("+se(y,Ee)+")</span>":""}).join("")+"</div>":'<div class="hint">No sessions in this period yet.</div>'}a("statPeriod").addEventListener("change",W),a("statAgent").addEventListener("change",W),a("statRefresh").onclick=async()=>{await oe(),W()};function ie(){if(!A())return;const e=t=>j.filter(n=>n.agentId===t).length;a("teamTable").innerHTML="<thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Sessions (12 months)</th><th>Status</th><th></th></tr></thead><tbody>"+D.map(t=>"<tr><td>"+f(t.name||"—")+"</td><td>"+f(t.email||"")+"</td><td>"+(t.role==="owner"?'<span class="tag owner">owner</span>':"agent")+"</td><td>"+e(t.id)+"</td><td>"+(t.active?'<span class="res-ok">active</span>':'<span class="res-bad">turned off</span>')+'</td><td class="row"><button class="secondary sm" data-rename="'+t.id+'">Rename</button>'+(t.id===m.id?"":'<button class="secondary sm" data-role="'+t.id+'">'+(t.role==="owner"?"Make agent":"Make admin")+'</button><button class="'+(t.active?"danger":"primary")+' sm" data-toggle="'+t.id+'">'+(t.active?"Turn off":"Turn on")+"</button>")+"</td></tr>").join("")+"</tbody>"}a("teamTable").addEventListener("click",async e=>{const t=e.target.closest("[data-toggle],[data-rename],[data-role]");if(!t||!A())return;const n=t.dataset.toggle||t.dataset.rename||t.dataset.role,o=D.find(i=>i.id===n);if(!o)return;let c;if(t.dataset.role){const i=o.role!=="owner";if(!confirm(i?"Make "+(o.name||o.email)+" an admin? They will see ALL sessions and statistics and can manage the team.":"Make "+(o.name||o.email)+" a normal agent again?"))return;c={role:i?"owner":"agent"}}else if(t.dataset.toggle){if(o.active&&!confirm("Turn off "+(o.name||o.email)+"? They will not be able to use the panel."))return;c={active:!o.active}}else{const i=prompt("Name shown in statistics and to clients:",o.name||"");if(i==null||!i.trim())return;c={name:i.trim().slice(0,40)}}const{error:l}=await g.from("profiles").update(c).eq("id",n);if(l){h("Could not save: "+l.message);return}Object.assign(o,c),ie(),Le(),h("Saved")}),a("teamRefresh").onclick=async()=>{await oe(),ie()},document.querySelector(".tabs").addEventListener("click",async e=>{const t=e.target.closest("[data-tab]");if(t){if(document.querySelectorAll(".tab").forEach(n=>n.classList.toggle("on",n===t)),["live","history","stats","team","security"].forEach(n=>a("pane-"+n).hidden=n!==t.dataset.tab),clearInterval(st),t.dataset.tab==="security"){await tt(),O(),st=setInterval(O,15e3);return}t.dataset.tab!=="live"&&(t.dataset.tab==="history"&&U(),t.dataset.tab==="stats"&&W(),t.dataset.tab==="team"&&ie(),await oe(),t.dataset.tab==="history"&&U(),t.dataset.tab==="stats"&&W(),t.dataset.tab==="team"&&ie())}});const ot=e=>e.reason==="blocked-ip"?"This network is not allowed (your IP: "+(e.ip||"unknown")+"). Ask your manager to add it.":e.reason==="turned-off"?"Your account is turned off. Ask your manager.":"Access denied. Ask your manager.";async function it(e){if(!g)return null;const{data:t,error:n}=await g.rpc("panel_check",{is_login:!!e});return n?(fe(n)&&(P.installed=!1),null):(P.installed=!0,P.ip=t.ip||"",t)}async function Vt(e){p.forEach(t=>{t.log&&(t.log.outcome=t.log.outcome||"Blocked by security",ae(t,"Blocked by security"))}),[...p.values()].forEach(t=>R(t,!0));try{localStorage.removeItem("sl-sessions"),sessionStorage.setItem("sl-kick",e)}catch{}await new Promise(t=>setTimeout(t,600));try{await g.auth.signOut()}catch{}location.reload()}async function Xt(){if(!m)return;const e=await it(!1);if(e&&!e.ok)return Vt(ot(e));if(!P.installed)return;const t=[...p.values()].filter(o=>o.hash);if(!t.length)return;const{data:n}=await g.from("active_codes").select("code_hash,closed_by").eq("closed",!0).in("code_hash",t.map(o=>o.hash));(n||[]).forEach(o=>{const c=t.find(l=>l.hash===o.code_hash);!c||c.deleted||(c.log&&(c.log.outcome="Closed by admin"),R(c,!0),h("Code "+C(c.code)+" was closed by the admin"))})}let Te=Date.now();["mousemove","keydown","pointerdown","wheel"].forEach(e=>window.addEventListener(e,()=>{Te=Date.now()},{passive:!0}));function Jt(){if(!m||[...p.values()].some(e=>e.conn)){m&&[...p.values()].some(e=>e.conn)&&(Te=Date.now());return}if(Date.now()-Te>30*6e4){try{sessionStorage.setItem("sl-kick","Signed out after 30 minutes without activity.")}catch{}a("lockBtn").click()}}const Kt={login:"Signed in","blocked-ip":"Blocked — IP not allowed","turned-off":"Account turned off","closed-by-admin":"Code closed by admin"},Qt={waiting:"Waiting for client",pending:"Client wants to connect",connected:"Client connected",sharing:"Sharing screen",offline:"Panel offline",taken:"Open in two tabs"};let st=null;async function O(){if(!A())return;const[e,t,n,o,c]=await Promise.all([g.rpc("my_ip"),g.from("security_settings").select("*").eq("id",1).maybeSingle(),g.from("allowed_ips").select("*").order("created_at"),g.from("active_codes").select("*").eq("closed",!1).gte("created_at",new Date(Date.now()-24*36e5).toISOString()).order("updated_at",{ascending:!1}),g.from("security_events").select("*").order("at",{ascending:!1}).limit(200)]),l=[e,t,n,o,c].some(s=>fe(s.error));if(a("secMissing").hidden=!l,l)return;a("secMyIp").textContent=e.data||"unknown",a("secIpCheck").checked=!!(t.data&&t.data.ip_check),a("secAdmins").checked=!!(t.data&&t.data.check_admins),a("secIps").innerHTML="<thead><tr><th>IP / range</th><th>Note</th><th>Added</th><th></th></tr></thead><tbody>"+((n.data||[]).length?n.data.map(s=>'<tr><td style="font-family:ui-monospace,monospace">'+f(String(s.ip).replace(/\/32$/,""))+"</td><td>"+f(s.note||"")+"</td><td>"+B(Date.parse(s.created_at))+'</td><td><button class="danger sm" data-ipdel="'+s.id+'">Remove</button></td></tr>').join(""):'<tr><td colspan="4" class="hint">No IPs yet.</td></tr>')+"</tbody>";const i=s=>{const k=Math.round((Date.now()-Date.parse(s))/6e4);return k<1?"just now":k+" min ago"};a("secCodes").innerHTML="<thead><tr><th>Agent</th><th>Client</th><th>Status</th><th>Code</th><th>Updated</th><th></th></tr></thead><tbody>"+((o.data||[]).length?o.data.map(s=>"<tr><td>"+f(K({agentId:s.agent_id,agent:s.agent_name}))+"</td><td>"+f(s.client||"—")+"</td><td>"+(s.status==="sharing"?'<span class="res-ok">Sharing screen</span>':f(Qt[s.status]||s.status))+'</td><td style="font-family:ui-monospace,monospace">…'+f(s.code_hint||"")+"</td><td>"+i(s.updated_at)+'</td><td><button class="danger sm" data-close="'+f(s.code_hash)+'">Close</button></td></tr>').join(""):'<tr><td colspan="6" class="hint">No open codes.</td></tr>')+"</tbody>",a("secLog").innerHTML="<thead><tr><th>Time</th><th>Who</th><th>Event</th><th>IP</th><th>Device</th></tr></thead><tbody>"+((c.data||[]).length?c.data.map(s=>"<tr><td>"+B(Date.parse(s.at))+"</td><td>"+f(nt(s.agent_id)||s.email||"—")+'</td><td class="'+(s.kind==="login"?"":"res-bad")+'">'+f(Kt[s.kind]||s.kind)+'</td><td style="font-family:ui-monospace,monospace">'+f(s.ip||"—")+"</td><td>"+f(Zt(s.detail))+"</td></tr>").join(""):'<tr><td colspan="5" class="hint">Nothing yet.</td></tr>')+"</tbody>"}const Zt=e=>{if(!e)return"—";const t=/Windows/.test(e)?"Windows":/Android/.test(e)?"Android":/iPhone|iPad/.test(e)?"iPhone/iPad":/Mac OS/.test(e)?"Mac":/Linux/.test(e)?"Linux":"",n=/Edg\//.test(e)?"Edge":/OPR\//.test(e)?"Opera":/Chrome\//.test(e)?"Chrome":/Firefox\//.test(e)?"Firefox":/Safari\//.test(e)?"Safari":"";return[t,n].filter(Boolean).join(" · ")||"Other"};async function ct(e,t){const{error:n}=await g.from("security_settings").update(e).eq("id",1);if(n){h("Not saved: "+n.message),t.checked=!t.checked;return}h("Saved"),O()}a("secIpCheck").addEventListener("change",e=>{if(e.target.checked&&!confirm(`Turn on the IP check?
+Agents on other networks will be signed out within 30 seconds and their codes will stop working.`)){e.target.checked=!1;return}ct({ip_check:e.target.checked,...e.target.checked?{}:{check_admins:!1}},e.target)}),a("secAdmins").addEventListener("change",e=>{if(e.target.checked&&!a("secIpCheck").checked){h("Turn on the first switch first"),e.target.checked=!1;return}if(e.target.checked&&!confirm("Admins (also you) will work only from the listed IPs. Continue?")){e.target.checked=!1;return}ct({check_admins:e.target.checked},e.target)});const rt=e=>/^(\d{1,3}\.){3}\d{1,3}(\/(\d|[12]\d|3[0-2]))?$/.test(e)&&e.split("/")[0].split(".").every(t=>+t<=255)||/^[0-9a-f:]+(\/\d{1,3})?$/i.test(e)&&e.includes(":");async function lt(e,t){if(e=e.trim(),!rt(e)){h("This is not an IP address");return}const{error:n}=await g.from("allowed_ips").insert({ip:e,note:t.trim()||null,created_by:m.id});if(n){h(n.code==="23505"?"This IP is already in the list":"Not added: "+n.message);return}h("IP added"),O()}a("secIpForm").addEventListener("submit",async e=>{e.preventDefault(),await lt(a("secIp").value,a("secIpNote").value),a("secIp").value="",a("secIpNote").value=""}),a("secAddMine").onclick=()=>{const e=a("secMyIp").textContent;rt(e)?lt(e,"My IP ("+(m.name||m.email)+")"):h("Your IP is not known yet")},a("secIps").addEventListener("click",async e=>{const t=e.target.closest("[data-ipdel]");if(!t||!confirm("Remove this IP? Agents on it will be signed out."))return;const{error:n}=await g.from("allowed_ips").delete().eq("id",t.dataset.ipdel);n?h("Not removed: "+n.message):(h("Removed"),O())}),a("secCodes").addEventListener("click",async e=>{const t=e.target.closest("[data-close]");if(!t||!confirm("Close this code now? The client is disconnected and the code stops working."))return;const{error:n}=await g.from("active_codes").update({closed:!0,closed_by:"admin"}).eq("code_hash",t.dataset.close);if(n){h("Not closed: "+n.message);return}const o=[...p.values()].find(c=>c.hash===t.dataset.close);o&&(o.log&&(o.log.outcome="Closed by admin"),R(o,!0)),h("Code closed — the agent's panel disconnects the client within 30 seconds"),O()}),a("secRefresh").onclick=O;function F(e){a("gErr").textContent=e}async function dt(e){const{data:t,error:n}=await g.from("profiles").select("*").eq("id",e.id).single();if(n||!t)return await g.auth.signOut(),F("Your account is not set up yet. Ask your manager."),!1;if(!t.active)return await g.auth.signOut(),F("Your account is turned off. Ask your manager."),!1;const o=await it(!0);return o&&!o.ok?(await g.auth.signOut(),F(ot(o)),!1):(m=t,a("whoAmI").innerHTML="<b>"+f(m.name||m.email)+"</b>"+(A()?'<span class="tag owner">owner</span>':""),a("teamTab").hidden=!A(),a("secTab").hidden=!A(),a("agentName").placeholder="Your name (e.g. Anna)",a("gate").hidden=!0,et(),oe(),$t(),!0)}a("gateForm").addEventListener("submit",async e=>{e.preventDefault(),F(""),a("gBtn").disabled=!0,a("gBtn").textContent="Signing in…";const{data:t,error:n}=await g.auth.signInWithPassword({email:a("gEmail").value.trim(),password:a("gPass").value});if(a("gBtn").disabled=!1,a("gBtn").textContent="Sign in",n||!t||!t.user){await new Promise(o=>setTimeout(o,800)),F("Wrong email or password."),a("gPass").value="";return}a("gPass").value="",await dt(t.user)}),a("lockBtn").onclick=async()=>{p.forEach(e=>{e.log&&(e.log.outcome=e.log.outcome||"Agent signed out",ae(e,"Agent signed out"))}),await new Promise(e=>setTimeout(e,600));try{g&&await g.auth.signOut()}catch{}location.reload()},a("soundBtn").onclick=()=>{const e=a("remote");e.muted=!e.muted,a("soundBtn").textContent=e.muted?"Unmute":"Mute"},a("fsBtn").onclick=()=>{document.fullscreenElement?document.exitFullscreen():a("stage").requestFullscreen&&a("stage").requestFullscreen()},a("stage").addEventListener("contextmenu",e=>e.preventDefault()),window.addEventListener("pagehide",()=>{p.forEach(e=>{e.log&&(e.log.outcome=e.log.outcome||"Panel closed",ae(e,"Panel closed"))})}),window.addEventListener("beforeunload",()=>{p.forEach(e=>{if(e.conn)try{e.conn.send({t:"end"})}catch{}})});let ht=!1;function $t(){ht||(ht=!0,St().filter(e=>Ct(e.code)&&e.created+Re*36e5>Date.now()).forEach(e=>He(e.label,e.code,e.created,e.agent)),le(),setInterval(()=>{p.forEach(e=>{!e.conn&&Date.now()>Oe(e)&&(R(e),h("Code "+C(e.code)+" expired"))}),v()},6e4),setInterval(et,5*6e4),setInterval(Xt,3e4),setInterval(Jt,6e4),v())}(async()=>{if(typeof Peer>"u"){document.body.innerHTML='<div style="padding:40px;text-align:center">Could not load the page. Check your internet connection and reload.</div>';return}if(!g){a("gateNote").innerHTML="<b>Not set up yet.</b> Paste your Supabase Project URL and anon key into SUPABASE_URL and SUPABASE_ANON_KEY at the top of the script in this file.",a("gateForm").querySelectorAll("input,button").forEach(t=>t.disabled=!0);return}try{const t=sessionStorage.getItem("sl-kick");t&&(F(t),sessionStorage.removeItem("sl-kick"))}catch{}const{data:e}=await g.auth.getSession();e&&e.session&&e.session.user&&await dt(e.session.user)||a("gEmail").focus()})()})();</script>
 </body>
 </html>
