@@ -53,6 +53,9 @@
   .pulse-btn { animation: glow 1.2s infinite; }
   @keyframes glow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
   .stack { display: flex; flex-direction: column; gap: 10px; }
+  .ptrview { position: relative; margin-top: 12px; background: #000; border-radius: 10px; overflow: hidden; }
+  .ptrview video { width: 100%; display: block; }
+  .ptrview canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .msgs { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
   .msg { max-width: 85%; padding: 8px 11px; border-radius: 12px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
   .msg.me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
@@ -163,6 +166,12 @@
     </div>
     <button id="stopBtn" class="danger full">Stop sharing</button>
     <div id="shareNote" class="msg"></div>
+    <div id="ptrBox" class="request" hidden style="text-align:left;font-weight:400;margin-top:14px">
+      <b>The agent is showing you where to click.</b>
+      <div id="ptrPipRow" style="margin-top:10px"><button class="primary full" id="ptrPipBtn">Open the pointer window (stays on top)</button></div>
+      <div class="note" style="margin-top:6px" id="ptrPipNote">A small window shows your screen with the agent's red arrow — even while you use other programs. You can move it anywhere.</div>
+    </div>
+    <div id="ptrInline" class="ptrview" hidden><video id="ptrVideo" autoplay muted playsinline></video><canvas id="ptrCanvas"></canvas></div>
   </section>
 
   <!-- Chat with the agent (visible while connected) -->
@@ -316,8 +325,111 @@
   function stopStream() {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
+    resetPointer();
     if (call) { try { call.close(); } catch {} }
     call = null;
+  }
+
+  // ---------- agent's pointer: arrow + "click here" marks over your own screen ----------
+  const PTR = { x: 0, y: 0, visible: false, marks: [], pip: null, raf: 0, seen: false };
+  const pipSupported = 'documentPictureInPicture' in window;
+  function onPointerMsg(d) {
+    if (!stream) return;
+    const x = Math.min(1, Math.max(0, +d.x || 0)), y = Math.min(1, Math.max(0, +d.y || 0));
+    if (d.t === 'ptr') {
+      if (d.hide) PTR.visible = false; else { PTR.x = x; PTR.y = y; PTR.visible = true; }
+    } else {
+      PTR.marks.push({ x, y, t: performance.now() });
+      PTR.x = x; PTR.y = y; PTR.visible = true;
+      beep(); blinkTitle();
+    }
+    if (!PTR.seen) {
+      PTR.seen = true;
+      $('ptrInline').hidden = false;
+      $('ptrBox').hidden = !!PTR.pip;
+      $('ptrPipRow').hidden = !pipSupported;
+      $('ptrPipNote').textContent = pipSupported
+        ? "A small window shows your screen with the agent's red arrow — even while you use other programs. You can move it anywhere."
+        : "The agent's red arrow is shown on your screen preview below. Keep this tab visible to see it.";
+      attachPointerStream();
+      startInlineDraw();
+    }
+  }
+  function attachPointerStream() {
+    if (!stream) return;
+    const v = $('ptrVideo');
+    if (v.srcObject !== stream) { v.srcObject = stream; v.play().catch(() => {}); }
+    if (PTR.pip && PTR.pip.video.srcObject !== stream) { PTR.pip.video.srcObject = stream; PTR.pip.video.play().catch(() => {}); }
+  }
+  function drawPointer(canvas, video, win) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, vw = video.videoWidth, vh = video.videoHeight;
+    if (!w || !h || !vw || !vh) return;
+    const dpr = (win || window).devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const fit = Math.min(w / vw, h / vh), ox = (w - vw * fit) / 2, oy = (h - vh * fit) / 2;
+    const at = (x, y) => [ox + x * vw * fit, oy + y * vh * fit];
+    const now = performance.now();
+    PTR.marks = PTR.marks.filter((m) => now - m.t < 5000);
+    PTR.marks.forEach((m) => {
+      const [mx, my] = at(m.x, m.y), age = now - m.t;
+      const fade = 1 - age / 5000, ring = 8 + ((age % 1000) / 1000) * 26;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(239,68,68,' + (fade * (1 - (age % 1000) / 1000)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(mx, my, ring, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(239,68,68,' + fade.toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(mx, my, 6, 0, Math.PI * 2); ctx.fill();
+    });
+    if (PTR.visible) {
+      const [px, py] = at(PTR.x, PTR.y);
+      ctx.save(); ctx.translate(px, py);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 24); ctx.lineTo(6, 18); ctx.lineTo(10.5, 28); ctx.lineTo(15, 26); ctx.lineTo(10.5, 16.5); ctx.lineTo(18, 16.5); ctx.closePath();
+      ctx.fillStyle = '#ef4444'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function startInlineDraw() {
+    if (PTR.raf) return;
+    const loop = () => { PTR.raf = requestAnimationFrame(loop); drawPointer($('ptrCanvas'), $('ptrVideo')); };
+    loop();
+  }
+  async function openPointerWindow() {
+    if (!pipSupported || !stream) return;
+    if (PTR.pip) { try { PTR.pip.win.focus(); } catch {} return; }
+    try {
+      const st = stream.getVideoTracks()[0].getSettings();
+      const ratio = st.width && st.height ? st.width / st.height : 16 / 9;
+      const width = 440;
+      const win = await documentPictureInPicture.requestWindow({ width, height: Math.round(width / ratio) + 30 });
+      const doc = win.document;
+      doc.title = 'Agent pointer';
+      doc.body.style.cssText = 'margin:0;background:#111;color:#fff;font:12px system-ui,sans-serif;overflow:hidden';
+      doc.body.innerHTML = '<div style="padding:6px 10px;background:#dc2626;font-weight:600">● Agent is pointing — ScreenLink</div>' +
+        '<div style="position:relative"><video autoplay muted playsinline style="width:100%;display:block"></video>' +
+        '<canvas style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div>';
+      const video = doc.querySelector('video'), canvas = doc.querySelector('canvas');
+      PTR.pip = { win, video, canvas };
+      attachPointerStream();
+      $('ptrBox').hidden = true;
+      const loop = () => { if (!PTR.pip || PTR.pip.win !== win) return; win.requestAnimationFrame(loop); drawPointer(canvas, video, win); };
+      loop();
+      win.addEventListener('pagehide', () => {
+        if (PTR.pip && PTR.pip.win === win) PTR.pip = null;
+        if (stream && PTR.seen) $('ptrBox').hidden = false;
+      });
+    } catch (e) {
+      $('ptrPipNote').textContent = 'The pointer window could not open. The arrow is shown on your screen preview below.';
+    }
+  }
+  function resetPointer() {
+    if (PTR.pip) { try { PTR.pip.win.close(); } catch {} PTR.pip = null; }
+    cancelAnimationFrame(PTR.raf); PTR.raf = 0;
+    PTR.marks = []; PTR.visible = false; PTR.seen = false;
+    const v = document.getElementById('ptrVideo');
+    if (v) v.srcObject = null;
+    ['ptrBox', 'ptrInline'].forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = true; });
   }
 
   function beep() {
@@ -394,6 +506,7 @@
 
   function onData(d) {
     if (!d || typeof d !== 'object') return;
+    if (d.t === 'ptr' || d.t === 'mark') { onPointerMsg(d); return; }
     if (d.t === 'chat' && typeof d.text === 'string' && d.text.trim()) {
       chat.push({ me: false, text: d.text.slice(0, 1000), ts: Date.now() });
       drawChat(); beep(); blinkTitle();
@@ -476,6 +589,7 @@
     await sender.replaceTrack(track);
     const old = stream;
     stream = next;
+    attachPointerStream();
     old.getTracks().forEach((t) => t.stop());
     track.addEventListener('ended', stopSharing);
     reportSurface();
@@ -493,6 +607,8 @@
     try { conn && conn.close(); } catch {}
     finish('Disconnected', 'You left the session. You can close this tab.');
   };
+
+  $('ptrPipBtn').onclick = () => openPointerWindow();
 
   $('chatForm').addEventListener('submit', (e) => {
     e.preventDefault();
