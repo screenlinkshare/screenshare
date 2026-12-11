@@ -7,6 +7,7 @@ import 'package:flutter_background/flutter_background.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'config.dart';
+import 'overlay.dart';
 import 'peer_link.dart';
 
 void main() => runApp(const ScreenLinkApp());
@@ -63,7 +64,7 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final _code = TextEditingController();
   final _name = TextEditingController();
   final _chatCtrl = TextEditingController();
@@ -77,6 +78,8 @@ class _HomePageState extends State<HomePage> {
   String _endText = '';
   String _note = '';
   bool _requested = false;
+  bool _canDraw = false; // "Display over other apps" allowed
+  bool _ptrWanted = false; // the agent tried to point but permission is missing
 
   Signaling? _sig;
   PeerLink? _link;
@@ -84,9 +87,44 @@ class _HomePageState extends State<HomePage> {
   Timer? _connectTimeout;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkOverlay();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _cleanup();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // back from the "Display over other apps" settings screen
+    if (state == AppLifecycleState.resumed) _checkOverlay();
+  }
+
+  Future<void> _checkOverlay() async {
+    if (!Platform.isAndroid) return;
+    final ok = await PointerOverlay.canDraw();
+    if (mounted && ok != _canDraw) setState(() => _canDraw = ok);
+  }
+
+  // --------------------------------------------------------- agent's pointer
+  Future<void> _onPointer(Map<String, dynamic> d, {required bool isMark}) async {
+    if (_stage != Stage.sharing || !Platform.isAndroid) return;
+    if (d['hide'] != null) {
+      await PointerOverlay.hidePointer();
+      return;
+    }
+    final ok = isMark ? await PointerOverlay.mark(d['x'], d['y']) : await PointerOverlay.pointer(d['x'], d['y']);
+    if (!ok && !_ptrWanted && mounted) {
+      setState(() => _ptrWanted = true);
+      HapticFeedback.mediumImpact();
+    }
+    if (isMark) HapticFeedback.heavyImpact();
   }
 
   // ---------------------------------------------------------------- connect
@@ -190,6 +228,12 @@ class _HomePageState extends State<HomePage> {
         break;
       case 'busy':
         _fail('Someone else is already using this code. Ask your support agent for a new one.');
+        break;
+      case 'ptr':
+        _onPointer(d, isMark: false);
+        break;
+      case 'mark':
+        _onPointer(d, isMark: true);
         break;
       case 'end':
         _finish('Session ended', 'The support agent ended the session. Thank you!');
@@ -314,6 +358,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _releaseStream() async {
     final s = _stream;
     _stream = null;
+    PointerOverlay.remove();
     await _link?.stopMedia();
     if (s != null) {
       for (final t in s.getTracks()) {
@@ -370,6 +415,7 @@ class _HomePageState extends State<HomePage> {
     _sig = null;
     _secCode = '';
     _requested = false;
+    _ptrWanted = false;
     _chat.clear();
   }
 
@@ -511,6 +557,7 @@ class _HomePageState extends State<HomePage> {
             child: const Padding(padding: EdgeInsets.all(12), child: Text('Stop sharing')),
           ),
           if (_note.isNotEmpty) ...[const SizedBox(height: 12), Text(_note, style: muted, textAlign: TextAlign.center)],
+          if (Platform.isAndroid) _pointerCard(context),
           _chatBox(context),
         ]);
 
@@ -529,6 +576,45 @@ class _HomePageState extends State<HomePage> {
           ),
         ]);
     }
+  }
+}
+
+extension on _HomePageState {
+  Widget _pointerCard(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_canDraw) {
+      return Card(
+        margin: const EdgeInsets.only(top: 16),
+        child: ListTile(
+          leading: const Icon(Icons.near_me, color: Colors.red),
+          title: const Text('Pointer is on'),
+          subtitle: Text('When $_agent points, a red arrow and circles appear on top of any app.'),
+        ),
+      );
+    }
+    return Card(
+      margin: const EdgeInsets.only(top: 16),
+      color: _ptrWanted ? cs.errorContainer : cs.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(
+            _ptrWanted ? '$_agent wants to show you where to tap' : 'Let $_agent show you where to tap',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          const Text('Tap the button, find ScreenLink and turn on "Allow display over other apps". '
+              'Then come back here. The agent still cannot tap or type on your phone.',
+              style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: PointerOverlay.openSettings,
+            icon: const Icon(Icons.near_me),
+            label: const Text('Allow the pointer'),
+          ),
+        ]),
+      ),
+    );
   }
 }
 
